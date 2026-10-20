@@ -625,17 +625,14 @@ public class FantasyController {
     }
 
     @PostMapping("/alinear/{usuarioId}")
-    public String guardarAlineacion(@RequestBody List<Long> idsJugadores, @PathVariable Long usuarioId) {
+    public synchronized String guardarAlineacion(@RequestBody List<Long> idsJugadores, @PathVariable Long usuarioId) {
         String resultado;
 
         if (idsJugadores == null) {
             resultado = "❌ Error: Lista vacía.";
-
         } else if (idsJugadores.size() > 7) {
             resultado = "❌ Máximo 7 jugadores.";
-
         } else {
-
             Usuario usuario = usuarioRepository.findById(usuarioId).orElseThrow();
             Jornada jornada = fantasyService.getJornadaActiva();
             List<Jugador> seleccionados = jugadorRepository.findAllById(idsJugadores);
@@ -653,18 +650,13 @@ public class FantasyController {
 
             if (!propiedadValida) {
                 resultado = "❌ " + nombreInvalido + " no te pertenece.";
-
             } else {
-                List<Equipo> historialEquipos = equipoRepository.findByUsuario(usuario);
-                Equipo equipoActual = null;
+                Optional<Equipo> equipoOpt = equipoRepository.findByUsuarioAndJornada(usuario, jornada);
+                Equipo equipoActual;
 
-                for (int i = 0; i < historialEquipos.size() && equipoActual == null; i++) {
-                    if (historialEquipos.get(i).getJornada().getId().equals(jornada.getId())) {
-                        equipoActual = historialEquipos.get(i);
-                    }
-                }
-
-                if (equipoActual == null) {
+                if (equipoOpt.isPresent()) {
+                    equipoActual = equipoOpt.get();
+                } else {
                     equipoActual = new Equipo(usuario, jornada);
                 }
 
@@ -673,6 +665,7 @@ public class FantasyController {
                 resultado = "✅ Alineación guardada para la jornada " + fantasyService.getNumeroJornadaReal();
             }
         }
+
         return resultado;
     }
 

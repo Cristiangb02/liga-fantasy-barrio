@@ -858,13 +858,42 @@ function editarUsuario(id, nombreActual) {
 }
 
 function guardarAlineacion() {
+    const btn = document.querySelector('.btn-action-big');
     const ids = Array.from(document.querySelectorAll('.check-alinear:checked')).map(cb => parseInt(cb.value));
 
-    if(ids.length > 7) {
-        mostrarModal("Alineación", "Máximo 7 jugadores.", 'confirm', ()=>{});
-        return;
+    if (ids.length > 7) {
+        mostrarModal("Alineación", "Máximo 7 jugadores.", 'confirm', () => {});
+    } else {
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = "GUARDANDO...";
+        }
+
+        fetch(`/alinear/${usuarioId}`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(ids)
+        })
+        .then(r => r.text())
+        .then(msg => {
+            let titulo = "✅ Éxito";
+            if (msg.includes("❌") || msg.includes("⛔")) {
+                titulo = "Info";
+            }
+            mostrarModal(titulo, msg, 'confirm', () => {
+                cargarTodo();
+            });
+        })
+        .catch(err => {
+            mostrarModal("Error", "No se pudo guardar la alineación.", 'confirm', () => {});
+        })
+        .finally(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = "💾 GUARDAR ALINEACIÓN";
+            }
+        });
     }
-    post(`/alinear/${usuarioId}`, ids);
 }
 
 function post(url, data, coste = 0) {

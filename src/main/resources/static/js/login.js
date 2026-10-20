@@ -13,6 +13,7 @@ function login() {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({ nombre: nombre, password: pass })
     })
+
     .then(r => r.json())
     .then(data => {
         if (data.error) {
@@ -26,28 +27,32 @@ function login() {
         }
     });
 }
-
 function registro() {
     const nombre = document.getElementById('nombre').value;
     const pass = document.getElementById('pass').value;
 
-    if(!nombre || !pass) { mostrarError("Rellena todos los campos."); return; }
+    if (!nombre || !pass) {
+        mostrarError("Rellena todos los campos.");
+    } else {
+        fetch('/auth/registro', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ nombre: nombre, password: pass })
+        })
+        .then(r => r.text())
+        .then(msg => {
 
-    fetch('/auth/registro', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ nombre: nombre, password: pass })
-    })
-    .then(r => r.text())
-    .then(msg => {
-        if(msg.includes("❌")) mostrarError(msg);
-        else {
-            document.getElementById('error-msg').style.display = 'none';
-            const s = document.getElementById('success-msg');
-            s.innerText = msg;
-            s.style.display = 'block';
-        }
-    });
+            if (msg.includes("❌")) {
+                mostrarError(msg);
+
+            } else {
+                document.getElementById('error-msg').style.display = 'none';
+                const s = document.getElementById('success-msg');
+                s.innerText = msg;
+                s.style.display = 'block';
+            }
+        });
+    }
 }
 
 function mostrarError(msg) {

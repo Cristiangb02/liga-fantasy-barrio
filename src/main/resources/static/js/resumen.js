@@ -1,6 +1,7 @@
-document.addEventListener('DOMContentLoaded', () => {
     //Intentamos leer la jornada de la URL si vienes desde otra página (ej: historial)
-    const urlParams = new URLSearchParams(window.location.search);
+
+document.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search); //Lee los parámetros que vengan en la barra de direcciones
     const jornadaUrl = urlParams.get('jornada');
 
     if (jornadaUrl) {
@@ -10,9 +11,11 @@ document.addEventListener('DOMContentLoaded', () => {
         fetch('/jornada/actual')
             .then(res => res.text())
             .then(num => {
-                if (num && !isNaN(num)) {
+                if (num && !isNaN(num)) { //Si ha llegado algo y es un número correcto
                     let jornadaTerminada = parseInt(num) - 1;
-                    if (jornadaTerminada < 1) jornadaTerminada = 1;
+                    if (jornadaTerminada < 1) {
+                        jornadaTerminada = 1;
+                    }
                     document.getElementById('numJornada').value = jornadaTerminada;
                 }
                 cargarTodo();
@@ -26,68 +29,81 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function cargarTodo() {
     const numeroJornada = document.getElementById('numJornada').value;
-    if (!numeroJornada) return;
 
-    const marcador = document.getElementById('marcador');
-    const areaA = document.getElementById('area-equipo-a');
-    const areaB = document.getElementById('area-equipo-b');
+    if (numeroJornada) {
+        const marcador = document.getElementById('marcador');
+        const areaA = document.getElementById('area-equipo-a');
+        const areaB = document.getElementById('area-equipo-b');
 
-    marcador.innerText = "Cargando partido...";
-    areaA.innerHTML = "";
-    areaB.innerHTML = "";
+        marcador.innerText = "Cargando partido...";
+        areaA.innerHTML = "";
+        areaB.innerHTML = "";
 
-    // 1. Cargar datos del campo de fútbol
-    fetch(`/jornada/${numeroJornada}/resumen-partido`)
-        .then(res => res.json())
-        .then(data => {
-            if (data.error) {
-                marcador.innerText = data.error;
-                return;
-            }
+        //Petición de los datos del partido
+        fetch(`/jornada/${numeroJornada}/resumen-partido`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    marcador.innerText = data.error;
+                } else {
+                    const ptsA = data.equipoA.reduce((sum, j) => sum + j.puntos, 0); //Para sumar de golpe todos los puntos de
+                                                                                     //la matriz de jugadores del equipo A
+                    const ptsB = data.equipoB.reduce((sum, j) => sum + j.puntos, 0);
 
-            const ptsA = data.equipoA.reduce((sum, j) => sum + j.puntos, 0);
-            const ptsB = data.equipoB.reduce((sum, j) => sum + j.puntos, 0);
+                    marcador.innerText = `${data.colorA} ${ptsA} - ${ptsB} ${data.colorB}`;
 
-            marcador.innerText = `${data.colorA} ${ptsA} - ${ptsB} ${data.colorB}`;
+                    dibujarEquipoEnCampo(data.equipoA, areaA, 'top');
+                    dibujarEquipoEnCampo(data.equipoB, areaB, 'bottom');
+                }
+            })
+            .catch(err => {
+                console.error("Error al cargar la jornada:", err);
+                marcador.innerText = "Error de conexión con el servidor";
+            });
 
-            dibujarEquipoEnCampo(data.equipoA, areaA, 'top');
-            dibujarEquipoEnCampo(data.equipoB, areaB, 'bottom');
-        })
-        .catch(err => {
-            console.error("Error al cargar la jornada:", err);
-            marcador.innerText = "Error de conexión con el servidor";
-        });
+        //Petición de los datos de la lista de mánagers
+        fetch(`/jornada/${numeroJornada}/resumen-managers`)
+            .then(res => res.json())
+            .then(managers => {
+                const listaDiv = document.getElementById('lista-contenido');
 
-    //Cargamos los datos de la lista de mánagers
-    fetch(`/jornada/${numeroJornada}/resumen-managers`)
-        .then(res => res.json())
-        .then(managers => {
-            const listaDiv = document.getElementById('lista-contenido');
-            if (!managers || managers.length === 0) {
-                listaDiv.innerHTML = '<p style="text-align:center; padding:20px;">No hay datos de mánagers.</p>';
-                return;
-            }
+                if (!managers || managers.length === 0) {
+                    listaDiv.innerHTML = '<p style="text-align:center; padding:20px;">No hay datos de mánagers.</p>';
+                } else {
+                    listaDiv.innerHTML = managers.map(m => {
+                        let jugadoresHtml = m.jugadores.map(j => {
+                            let colorPuntos;
 
-            listaDiv.innerHTML = managers.map(m => `
-                <div class="manager-card">
-                    <div class="manager-header">
-                        <span>${m.manager}</span>
-                        <span class="pts-badge">${m.puntosTotal} pts</span>
-                    </div>
-                    <div>
-                        ${m.jugadores.map(j => {
-                            let colorPuntos = j.puntos > 0 ? '#2e7d32' : (j.puntos < 0 ? '#d32f2f' : '#f57c00');
+                            if (j.puntos > 0) {
+                                colorPuntos = '#2e7d32';
+                            } else if (j.puntos < 0) {
+                                colorPuntos = '#d32f2f';
+                            } else {
+                                colorPuntos = '#f57c00';
+                            }
+
                             return `
                             <div class="player-row">
                                 <span>${j.nombre} <small style="color:#666;">(${j.posicion})</small></span>
                                 <strong style="color:${colorPuntos};">${j.puntos}</strong>
                             </div>`;
-                        }).join('')}
-                    </div>
-                </div>
-            `).join('');
-        })
-        .catch(err => console.error("Error cargando vista lista:", err));
+                        }).join('');
+
+                        return `
+                        <div class="manager-card">
+                            <div class="manager-header">
+                                <span>${m.manager}</span>
+                                <span class="pts-badge">${m.puntosTotal} pts</span>
+                            </div>
+                            <div>
+                                ${jugadoresHtml}
+                            </div>
+                        </div>`;
+                    }).join('');
+                }
+            })
+            .catch(err => console.error("Error cargando vista lista:", err));
+    }
 }
 
 function dibujarEquipoEnCampo(jugadores, contenedor, posicionCampo) {
@@ -100,9 +116,9 @@ function dibujarEquipoEnCampo(jugadores, contenedor, posicionCampo) {
     contenedor.style.position = 'absolute';
 
     if (posicionCampo === 'top') {
-        contenedor.style.top = '0'; // Pegado a la portería de arriba
+        contenedor.style.top = '0';
     } else {
-        contenedor.style.bottom = '0'; // Pegado a la portería de abajo
+        contenedor.style.bottom = '0';
     }
 
     const lineas = {
@@ -113,20 +129,32 @@ function dibujarEquipoEnCampo(jugadores, contenedor, posicionCampo) {
     };
 
     jugadores.forEach(j => {
-        const posStr = (j.posicion || 'MED').trim().toUpperCase();
-        let posKey = 'MED'; // Por defecto
+        let posStr = 'MED';
+        if (j.posicion) {
+            posStr = j.posicion.trim().toUpperCase();
+        }
 
-        if (posStr.includes('POR') || posStr === 'PT') posKey = 'POR';
-        else if (posStr.includes('DEF') || posStr === 'DF') posKey = 'DEF';
-        else if (posStr.includes('MED') || posStr.includes('CEN') || posStr === 'MC') posKey = 'MED';
-        else if (posStr.includes('DEL') || posStr === 'DL') posKey = 'DEL';
+        let posKey = 'MED';
+
+        if (posStr.includes('POR') || posStr === 'PT') {
+            posKey = 'POR';
+        } else if (posStr.includes('DEF') || posStr === 'DF') {
+            posKey = 'DEF';
+        } else if (posStr.includes('MED') || posStr.includes('CEN') || posStr === 'MC') {
+            posKey = 'MED';
+        } else if (posStr.includes('DEL') || posStr === 'DL') {
+            posKey = 'DEL';
+        }
 
         lineas[posKey].push(j);
     });
 
-    const ordenPosiciones = posicionCampo === 'top'
-        ? ['POR', 'DEF', 'MED', 'DEL']
-        : ['DEL', 'MED', 'DEF', 'POR'];
+    let ordenPosiciones;
+    if (posicionCampo === 'top') {
+        ordenPosiciones = ['POR', 'DEF', 'MED', 'DEL'];
+    } else {
+        ordenPosiciones = ['DEL', 'MED', 'DEF', 'POR'];
+    }
 
     ordenPosiciones.forEach(pos => {
         if (lineas[pos].length > 0) {
@@ -135,18 +163,32 @@ function dibujarEquipoEnCampo(jugadores, contenedor, posicionCampo) {
             divLinea.style.display = 'flex';
             divLinea.style.flexDirection = 'row';
             divLinea.style.justifyContent = 'center';
-            divLinea.style.gap = '20px'; // Un poco más de espacio para que respiren
+            divLinea.style.gap = '20px';
             divLinea.style.width = '100%';
 
             lineas[pos].forEach(j => {
-                const img = j.imagen ? j.imagen : '/images/avatars/user.png';
+                let img;
+                if (j.imagen) {
+                    img = j.imagen;
+                } else {
+                    img = 'https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791819/user.png';
+                }
 
                 let colorPuntos;
-                if (j.puntos > 0) colorPuntos = '#2e7d32'; //Verde
-                else if (j.puntos === 0) colorPuntos = '#f57c00'; //Naranja
-                else colorPuntos = '#d32f2f'; //Rojo
+                if (j.puntos > 0) {
+                    colorPuntos = '#2e7d32';
+                } else if (j.puntos === 0) {
+                    colorPuntos = '#f57c00';
+                } else {
+                    colorPuntos = '#d32f2f';
+                }
 
-                const mvpEstilo = j.mvp ? 'border: 3px solid gold; box-shadow: 0 0 15px gold;' : 'border: 2px solid white;';
+                let mvpEstilo;
+                if (j.mvp) {
+                    mvpEstilo = 'border: 3px solid gold; box-shadow: 0 0 15px gold;';
+                } else {
+                    mvpEstilo = 'border: 2px solid white;';
+                }
 
                 const divJugador = document.createElement('div');
                 divJugador.className = 'jugador-campo';
@@ -157,7 +199,7 @@ function dibujarEquipoEnCampo(jugadores, contenedor, posicionCampo) {
 
                 divJugador.innerHTML = `
                     <div style="position:relative; display:inline-block; margin-bottom: 5px;">
-                        <img src="${img}" style="width:45px; height:45px; border-radius:50%; object-fit:cover; background:white; ${mvpEstilo}" onerror="this.src='/images/avatars/user.png'">
+                        <img src="${img}" style="width:45px; height:45px; border-radius:50%; object-fit:cover; background:white; ${mvpEstilo}" onerror="this.src='https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791819/user.png'">
                         <div style="position:absolute; bottom:-5px; right:-8px; background:${colorPuntos}; color:white; border-radius:50%; width:22px; height:22px; display:flex; justify-content:center; align-items:center; font-size:12px; font-weight:bold; border: 2px solid white;">
                             ${j.puntos}
                         </div>
