@@ -1,4 +1,5 @@
 let presupuesto = parseInt(localStorage.getItem('presupuesto') || 0);
+let totalPujasActivas = 0;
 let listaUsuariosOnline = [];
 let modalCallback = null;
 let miPuestoActual = "--º";
@@ -21,35 +22,45 @@ function mostrarModal(titulo, mensaje, tipo, callback) {
     const infoExtra = document.getElementById('modal-info-extra');
 
     input.value = '';
+    input.oninput = null;
+    input.onkeyup = null;
     inputContainer.classList.add('oculto');
     infoExtra.classList.add('oculto');
     btnOk.className = 'btn-modal btn-modal-ok';
     btnOk.classList.remove('oculto');
     btnOk.innerText = "Confirmar";
 
-    if (tipo === 'input' || tipo === 'blindar' || tipo === 'oferta') {
+    if (tipo === 'input' || tipo === 'blindar' || tipo === 'oferta' || tipo === 'puja') {
         inputContainer.classList.remove('oculto');
 
-        if(tipo === 'oferta') {
-            input.placeholder = "Cantidad a ofrecer";
+        if (tipo === 'oferta' || tipo === 'puja') {
+            if (tipo === 'puja') {
+                input.placeholder = "Importe de tu puja";
+            } else {
+                input.placeholder = "Cantidad a ofrecer";
+            }
             input.type = "text";
             input.onkeyup = function() {
                 let val = this.value.replace(/\./g, '').replace(/\D/g, '');
-                if(val === "") { this.value = ""; return; }
-                let num = parseInt(val);
-                this.value = num.toLocaleString('es-ES');
+                if (val === "") {
+                    this.value = "";
+                } else {
+                    let num = parseInt(val);
+                    this.value = num.toLocaleString('es-ES');
+                }
             };
-        }
-        else if(tipo === 'blindar') {
+        } else if (tipo === 'blindar') {
             input.placeholder = "Cantidad a invertir (sin puntos)";
             input.type = "number";
             input.onkeyup = function() {
                 let val = parseInt(this.value);
-                if(!isNaN(val) && val > 0) {
+                if (!isNaN(val) && val > 0) {
                     infoExtra.classList.remove('oculto');
                     infoExtra.innerHTML = `<strong>Coste:</strong> ${formatoDinero.format(val)}<br><strong>Subida Cláusula:</strong> ${formatoDinero.format(val*2)}`;
-                } else { infoExtra.classList.add('oculto'); }
-            }
+                } else {
+                    infoExtra.classList.add('oculto');
+                }
+            };
         } else {
             input.placeholder = "Escribe...";
             input.type = "text";
@@ -69,15 +80,17 @@ function mostrarModal(titulo, mensaje, tipo, callback) {
     }
 
     modalCallback = () => {
+        const valorInput = input.value;
+        cerrarModal();
+
         if (tipo === 'confirm' || tipo === 'vender') {
             callback();
         } else if (tipo === 'input' || tipo === 'blindar' || tipo === 'danger') {
-            callback(input.value);
-        } else if (tipo === 'oferta') {
-            let valLimpio = input.value.replace(/\./g, '');
+            callback(valorInput);
+        } else if (tipo === 'oferta' || tipo === 'puja') {
+            let valLimpio = valorInput.replace(/\./g, '');
             callback(valLimpio);
         }
-        cerrarModal();
     };
 }
 
@@ -140,6 +153,10 @@ function verDetalleJugador(id, nombre, img, posicion) {
 
 function cerrarModal() {
     document.getElementById('modal-overlay').classList.add('oculto');
+    const input = document.getElementById('modal-input');
+    if (input) {
+        input.oninput = null;
+    }
     modalCallback = null;
     document.getElementById('btn-modal-cancel').innerText = "Cancelar";
     document.getElementById('btn-modal-ok').classList.remove('oculto');
@@ -238,10 +255,10 @@ function cargarTodo() {
         });
     });
 
- //Para la lista de los jugadores libres de mercado (?t añade la hora exacta al final de la URL para que el navegador descargue los datos nuevos.
-    fetch('/mercado-diario?t=' + new Date().getTime()).then(r=>r.json()).then(mercado => {
-            pintarMercado(mercado);
-        });
+    //Para la lista de los jugadores libres de mercado (?t añade la hora exacta al final de la URL para que el navegador descargue los datos nuevos.
+    fetch('/mercado-diario?usuarioId=' + usuarioId + '&t=' + new Date().getTime()).then(r=>r.json()).then(mercado => {
+        pintarMercado(mercado);
+    });
 
     fetch('/usuarios').then(r=>r.json()).then(usuarios => { //Pide la lista de todos los usuarios
         pintarRivales(usuarios);
@@ -258,6 +275,7 @@ function cargarTodo() {
             presupuesto = yo.presupuesto;
             localStorage.setItem('presupuesto', presupuesto);
             actualizarPresupuestoUI();
+            actualizarResumenPujas();
 
             let miAvatar;
             if (yo.urlImagen && yo.urlImagen !== "null") {
@@ -443,7 +461,7 @@ function cargarNoticias() {
                                </div>`;
                 }
 
-                return ` //Tarjeta de reclamación dinero
+                return `
                 <div class="bloque-premios" style="${claseExtra}">
                     <div>
                         <strong>🏁 JORNADA ${p.jornada}</strong><br>
@@ -455,9 +473,9 @@ function cargarNoticias() {
             `;
             }).join('');
             zonaPremios.innerHTML = htmlPremios;
-        }  else {
+        } else {
             zonaPremios.innerHTML = '';
-            }
+        }
     });
 }
 
@@ -554,6 +572,7 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
     let extraClass = '';
     let checked = '';
     let overlay = '';
+    let badgePujas = '';
     let colorTriangulo = 'triangle-pos';
     let posClass = 'pos-' + j.posicion.toLowerCase();
 
@@ -594,11 +613,45 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
         colorTriangulo = 'triangle-neu'; //neutro (0 puntos)
     }
 
+    //Insignia de número de pujas en el mercado
+    if (tipo === 'fichar' && j.numPujas && j.numPujas > 0) {
+        let claseCalor = 'pujas-1';
+        let iconoPuja = '🔨';
+        let textoPuja = 'puja';
+
+        if (j.numPujas === 2) {
+            claseCalor = 'pujas-2';
+            iconoPuja = '🔥';
+            textoPuja = 'pujas';
+        } else if (j.numPujas >= 3) {
+            claseCalor = 'pujas-caliente';
+            iconoPuja = '🔥';
+            textoPuja = 'pujas';
+        }
+
+        badgePujas = `<div class="pujas-badge ${claseCalor}">
+                        <span>${iconoPuja}</span>
+                        <span class="pujas-count">${j.numPujas}</span>
+                        <span>${textoPuja}</span>
+                      </div>`;
+    }
+
     //Botones según la pestaña
     if (tipo === 'alinear') {
         contenido = `<div class="alineacion-overlay"><input type="checkbox" class="check-alinear" value="${j.id}" ${checked} onclick="actualizarContador(this)"></div>`;
     } else if (tipo === 'fichar') {
-        contenido = `<button class="btn-card btn-fichar" onclick="fichar(${j.id}, ${j.valor})">Fichar (${precio})</button>`;
+        if (j.miPuja && j.miPuja > 0) {
+            contenido = `
+                <div class="card-coste">Valor base: ${precio}</div>
+                <div class="mi-puja-tag">Tu puja: ${formatoDinero.format(j.miPuja)}</div>
+                <div style="display:flex; gap:5px; width:100%; margin-top:auto;">
+                    <button class="btn-card btn-pujar-editar" style="flex:1;" onclick="abrirModalPuja(${j.id}, '${j.nombre}', ${j.valor}, ${j.miPuja})">✏️ Editar</button>
+                    <button class="btn-card btn-pujar-eliminar" style="flex:0 0 38px;" onclick="eliminarPuja(${j.id}, '${j.nombre}', ${j.miPuja})" title="Eliminar puja">🗑️</button>
+                </div>`;
+        } else {
+            contenido = `
+                <button class="btn-card btn-pujar" onclick="abrirModalPuja(${j.id}, '${j.nombre}', ${j.valor}, 0)">🔨 Pujar (${precio})</button>`;
+        }
     } else if (tipo === 'robar') {
         let btnRobar = `<button class="btn-card btn-robar" onclick="robar(${j.id}, ${j.clausula})">Fichar: ${clausula}</button>`;
         let btnOferta = `<button class="btn-card btn-ofertar" onclick="hacerOferta(${j.id}, '${j.nombre}')">🤝 Negociar</button>`;
@@ -655,12 +708,12 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
         contenidoInferior = contenido;
     }
 
-//HTML de la carta ya montada
+    //HTML de la carta ya montada
     return `<div class="card ${extraClass}" id="card-${j.id}">
         <div class="puntos-triangle ${colorTriangulo}"></div>
         <div class="puntos-val">${j.puntosAcumulados}</div>
         ${contenidoSuperior}
-        <div class="card-img-container" ${accionDetalle}><img src="${img}" class="card-img">${overlay}</div>
+        <div class="card-img-container" ${accionDetalle}><img src="${img}" class="card-img">${badgePujas}${overlay}</div>
         <div class="card-body">
             <div ${accionDetalle}>
                 <div class="card-name">${j.nombre}</div>
@@ -740,9 +793,185 @@ function actualizarContador(checkbox) {
     document.getElementById('contador-alineados').innerText = document.querySelectorAll('.check-alinear:checked').length;
 }
 
-function fichar(id, p) {  //idJugador y precio p
-    mostrarModal("Fichar Jugador", `¿Fichar por ${formatoDinero.format(p)}?`, 'confirm', () => post(`/mercado/comprar/${id}/${usuarioId}`, {}, p));
+function actualizarResumenPujas() {
+    fetch('/pujas/resumen/' + usuarioId + '?t=' + new Date().getTime())
+        .then(function(r) {
+            return r.json();
+        })
+        .then(function(data) {
+            let total = 0;
+            if (data && data.totalPujas > 0) {
+                total = data.totalPujas;
+            }
+            totalPujasActivas = total;
+
+            const el = document.getElementById('saldo-pujas-pendientes');
+            if (el) {
+                if (totalPujasActivas > 0) {
+                    el.textContent = '-' + formatoDinero.format(totalPujasActivas);
+                    el.title = 'Total comprometido en tus pujas activas (se cobra solo si ganas a las 0:00h)';
+                    el.classList.remove('oculto');
+                } else {
+                    el.textContent = '';
+                    el.classList.add('oculto');
+                }
+            }
+        })
+        .catch(function(err) {
+            console.error("Error cargando resumen de pujas:", err);
+        });
 }
+
+function parsearImportePuja(texto) {
+    let resultado = 0;
+    if (texto) {
+        const limpio = String(texto).replace(/\./g, '').replace(/\D/g, '');
+        if (limpio !== '') {
+            resultado = parseInt(limpio, 10);
+        }
+    }
+    return resultado;
+}
+
+function enviarPujaAlServidor(datos) {
+    fetch('/pujas/pujar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+    })
+        .then(function(r) {
+            return r.text();
+        })
+        .then(function(msg) {
+            let titulo = "✅ Éxito";
+            if (msg.includes("❌") || msg.includes("⛔")) {
+                titulo = "Info";
+            }
+            cargarTodo();
+            mostrarModal(titulo, msg, 'confirm', function() {});
+        })
+        .catch(function(err) {
+            console.error("Error enviando la puja:", err);
+            mostrarModal("Error", "No se pudo comunicar con el servidor al enviar la puja.", 'confirm', function() {});
+        });
+}
+
+function abrirModalPuja(idJugador, nombreJugador, valorBase, pujaActual) {
+    let titulo = "Pujar por " + nombreJugador;
+    let mensaje = "Introduce tu puja (se cobra solo si ganas a las 0:00h).";
+    let editando = false;
+
+    if (pujaActual && pujaActual > 0) {
+        titulo = "Editar puja por " + nombreJugador;
+        mensaje = "Modifica el importe de tu puja activa.";
+        editando = true;
+    }
+
+    let otrosCompromisos = totalPujasActivas;
+    if (editando) {
+        otrosCompromisos = totalPujasActivas - pujaActual;
+    }
+    if (otrosCompromisos < 0) {
+        otrosCompromisos = 0;
+    }
+
+    mostrarModal(titulo, mensaje, 'puja', function(cantLimpia) {
+        const inputReset = document.getElementById('modal-input');
+        if (inputReset) {
+            inputReset.oninput = null;
+        }
+
+        const cantidad = parsearImportePuja(cantLimpia);
+
+        if (isNaN(cantidad) || cantidad <= 0) {
+            mostrarModal("⛔ Error", "Debes introducir una cantidad válida.", 'confirm', function() {});
+        } else if (cantidad < valorBase) {
+            mostrarModal("⛔ Puja demasiado baja", "No puedes pujar por menos del valor base: " + formatoDinero.format(valorBase) + ".", 'confirm', function() {});
+        } else {
+            const datos = { idJugador: idJugador, idUsuario: parseInt(usuarioId, 10), cantidad: cantidad };
+            const nuevoTotalPujas = otrosCompromisos + cantidad;
+            const saldoSoloEsta = presupuesto - cantidad;
+            const saldoSiGanaTodo = presupuesto - nuevoTotalPujas;
+
+            if (saldoSiGanaTodo < 0) {
+                let textoAviso = "";
+                if (saldoSoloEsta < 0) {
+                    textoAviso = "Si ganas solo esta puja ya te quedarías en " + formatoDinero.format(saldoSoloEsta) + ".";
+                } else {
+                    textoAviso = "Con esta puja sola no entras en negativo (" + formatoDinero.format(saldoSoloEsta) + "), pero sumada al resto de tus pujas activas (" + formatoDinero.format(otrosCompromisos) + ") podrías quedar en " + formatoDinero.format(saldoSiGanaTodo) + ".";
+                }
+                textoAviso = textoAviso + " Recuerda: si terminas una jornada en negativo, NO puntuarás en esa jornada. ¿Confirmas la puja igualmente?";
+
+                mostrarModal("⚠️ Posible saldo negativo", textoAviso, 'confirm', function() {
+                    enviarPujaAlServidor(datos);
+                });
+            } else {
+                enviarPujaAlServidor(datos);
+            }
+        }
+    });
+
+    const input = document.getElementById('modal-input');
+    const infoExtra = document.getElementById('modal-info-extra');
+
+    if (editando) {
+        input.value = pujaActual.toLocaleString('es-ES');
+    } else {
+        input.value = valorBase.toLocaleString('es-ES');
+    }
+
+    const actualizarVistaSaldo = function() {
+        const importeIntroducido = parsearImportePuja(input.value);
+        const totalConEsta = otrosCompromisos + importeIntroducido;
+        const saldoRestante = presupuesto - totalConEsta;
+
+        let html = "<strong>Valor base mínimo:</strong> " + formatoDinero.format(valorBase);
+        if (editando) {
+            html = html + "<br><strong>Tu puja actual:</strong> " + formatoDinero.format(pujaActual);
+        }
+        html = html + "<br><strong>Saldo actual:</strong> " + formatoDinero.format(presupuesto);
+        html = html + "<br><strong>Total en pujas si confirmas:</strong> <span style='color:#c62828; font-weight:700;'>-" + formatoDinero.format(totalConEsta) + "</span>";
+
+        if (saldoRestante < 0) {
+            html = html + "<span class='aviso-negativo'>⚠️ Saldo si ganas todas: " + formatoDinero.format(saldoRestante) + ". Si terminas una jornada en negativo, NO puntuarás.</span>";
+        } else {
+            html = html + "<br><strong>Saldo si ganas todas:</strong> <span style='color:#2e7d32; font-weight:700;'>" + formatoDinero.format(saldoRestante) + "</span>";
+        }
+
+        infoExtra.innerHTML = html;
+    };
+
+    input.oninput = actualizarVistaSaldo;
+    actualizarVistaSaldo();
+    infoExtra.classList.remove('oculto');
+}
+
+function eliminarPuja(idJugador, nombreJugador, pujaActual) {
+    mostrarModal(
+        "Eliminar Puja",
+        "¿Seguro que quieres retirar tu puja de " + formatoDinero.format(pujaActual) + " por " + nombreJugador + "? Como solo se cobra al ganar a las 0:00h, tu saldo original no cambiará, pero bajará el total en rojo.",
+        'confirm',
+        function() {
+            fetch(`/pujas/${idJugador}/${usuarioId}`, { method: 'DELETE' })
+                .then(function(r) {
+                    return r.text();
+                })
+                .then(function(msg) {
+                    let titulo = "✅ Éxito";
+                    if (msg.includes("❌") || msg.includes("⛔")) {
+                        titulo = "Info";
+                    }
+                    cargarTodo();
+                    mostrarModal(titulo, msg, 'confirm', function() {});
+                })
+                .catch(function(err) {
+                    console.error("Error eliminando la puja:", err);
+                    mostrarModal("Error", "No se pudo eliminar la puja.", 'confirm', function() {});
+                });
+        }
+    );
+}
+
 function robar(id, p) { //idJugador y precio p
     mostrarModal("Fichar por Cláusula", `¿Pagar cláusula de ${formatoDinero.format(p)}?`, 'confirm', () => post(`/mercado/robar/${id}/${usuarioId}`, {}, p));
 }

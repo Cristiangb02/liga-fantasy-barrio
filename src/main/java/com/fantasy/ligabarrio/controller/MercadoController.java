@@ -1,5 +1,5 @@
     package com.fantasy.ligabarrio.controller;
-    
+
     import com.fantasy.ligabarrio.model.*;
     import com.fantasy.ligabarrio.repository.*;
     import com.fantasy.ligabarrio.service.FantasyService;
@@ -8,7 +8,9 @@
     import java.time.LocalDate;
     import java.time.LocalDateTime;
     import java.time.ZoneId;
-    
+    import com.fantasy.ligabarrio.service.PujaService;
+    import org.springframework.transaction.annotation.Transactional;
+
     @RestController
     @CrossOrigin(origins = "*")
     public class MercadoController {
@@ -18,18 +20,22 @@
         private final OfertaRepository ofertaRepository;
         private final NoticiaRepository noticiaRepository;
         private final FantasyService fantasyService;
-    
+        private final PujaRepository pujaRepository;
+        private final PujaService pujaService;
+
         public MercadoController(JugadorRepository jugadorRepository, UsuarioRepository usuarioRepository,
                                  EquipoRepository equipoRepository, OfertaRepository ofertaRepository,
-                                 NoticiaRepository noticiaRepository, FantasyService fantasyService) {
+                                 NoticiaRepository noticiaRepository, FantasyService fantasyService,
+                                 PujaRepository pujaRepository, PujaService pujaService) {
             this.jugadorRepository = jugadorRepository;
             this.usuarioRepository = usuarioRepository;
             this.equipoRepository = equipoRepository;
             this.ofertaRepository = ofertaRepository;
             this.noticiaRepository = noticiaRepository;
             this.fantasyService = fantasyService;
+            this.pujaRepository = pujaRepository;
+            this.pujaService = pujaService;
         }
-
         @GetMapping("/ofertas/mis-ofertas/{idUsuario}")
         public Map<String, List<Map<String, Object>>> verMisOfertas(@PathVariable Long idUsuario) {
 
@@ -167,44 +173,7 @@
 
         @PostMapping("/mercado/comprar/{idJugador}/{idUsuario}")
         public String comprarJugadorLibre(@PathVariable Long idJugador, @PathVariable Long idUsuario) {
-
-            String resultado;
-
-            if (fantasyService.getJornadaActiva().isBloqueada()) { //Si hay bloqueo no se puede comprar a nadi
-                resultado = "⛔ No puedes hacer compras, ventas o clausulazos desde que se conoce la alineación hasta el día siguiente.";
-            } else if (fantasyService.isMercadoCerrado()) { //Si está cerrado el mercado
-                resultado = "⛔ MERCADO CERRADO EN ESTOS MOMENTOS ⛔";
-            } else { //Si no hay bloqueos
-
-                Jugador jugador = jugadorRepository.findById(idJugador).orElseThrow();
-                Usuario comprador = usuarioRepository.findById(idUsuario).orElseThrow();
-                LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
-
-                if (jugador.getPropietario() != null) { //Si alguien ha comprado ya al jugador
-                    resultado = "❌ Error: Este jugador ya ha sido comprado.";
-
-                } else if (jugador.getFechaVenta() != null && jugador.getFechaVenta().isEqual(hoy)) {
-                    resultado = "❌ Este jugador acaba de ser vendido.";
-
-                } else { //Compra correcta
-                    comprador.setPresupuesto(comprador.getPresupuesto() - jugador.getValor());
-                    jugador.setPropietario(comprador);
-                    jugador.setClausula(jugador.getValor());
-                    jugador.setJornadaFichaje(fantasyService.getJornadaActiva().getId());
-                    jugador.setFechaFichaje(hoy);
-                    jugador.setFechaFinBlindaje(LocalDateTime.now(ZoneId.of("Europe/Madrid")).plusDays(7));
-
-                    fantasyService.cancelarOfertasPendientes(jugador);
-                    usuarioRepository.save(comprador);
-                    jugadorRepository.save(jugador);
-
-                    String msjNoticia = "💰 MERCADO: " + comprador.getNombre() + " ha fichado a " +
-                            jugador.getNombre() + " (" + jugador.getPosicion() + ") por " +  fantasyService.formatearDinero(jugador.getValor());
-
-                    noticiaRepository.save(new Noticia(msjNoticia));
-                    resultado = "✅ Fichaje realizado con éxito.";
-                }
-            }
+            String resultado = "⛔ La compra directa está desactivada. Ahora el mercado funciona mediante pujas.";
             return resultado;
         }
 
@@ -340,6 +309,118 @@
                 jugadorRepository.save(jugador);
                 resultado = "✅ Cláusula subida a " + fantasyService.formatearDinero(jugador.getClausula());
             }
+            return resultado;
+        }
+
+        @PostMapping("/pujas/pujar")
+        @Transactional
+        public synchronized String realizarOEditarPuja(@RequestBody Map<String, Object> datos) {
+            String resultado;
+            pujaService.resolverPujasAtrasadas();
+
+            if (fantasyService.getJornadaActiva().isBloqueada()) {
+                resultado = "⛔ No puedes pujar durante el bloqueo.";
+            } else if (fantasyService.isMercadoCerrado()) {
+                resultado = "⛔ MERCADO CERRADO EN ESTOS MOMENTOS ⛔";
+            } else {
+                Long idJugador = Long.valueOf(datos.get("idJugador").toString());
+                Long idUsuario = Long.valueOf(datos.get("idUsuario").toString());
+                long cantidadLong = Long.parseLong(datos.get("cantidad").toString());
+
+                if (cantidadLong <= 0 || cantidadLong > Integer.MAX_VALUE) {
+                    resultado = "❌ Cantidad no válida.";
+                } else {
+                    int cantidad = (int) cantidadLong;
+                    Jugador jugador = jugadorRepository.findById(idJugador).orElseThrow();
+                    Usuario comprador = usuarioRepository.findById(idUsuario).orElseThrow();
+                    LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+
+                    List<Jugador> mercadoHoy = fantasyService.getJugadoresMercadoHoy(jugadorRepository.findAll());
+                    boolean estaEnMercado = false;
+                    for (int i = 0; i < mercadoHoy.size() && !estaEnMercado; i++) {
+                        if (mercadoHoy.get(i).getId().equals(idJugador)) {
+                            estaEnMercado = true;
+                        }
+                    }
+
+                    if (jugador.getPropietario() != null) {
+                        resultado = "❌ Este jugador ya tiene propietario.";
+                    } else if (jugador.getFechaVenta() != null && jugador.getFechaVenta().isEqual(hoy)) {
+                        resultado = "❌ Este jugador acaba de ser vendido hoy.";
+                    } else if (!estaEnMercado) {
+                        resultado = "❌ Este jugador no está en el mercado de hoy.";
+                    } else if (cantidad < jugador.getValor()) {
+                        resultado = "❌ La puja mínima por " + jugador.getNombre() + " es "
+                                + fantasyService.formatearDinero(jugador.getValor()) + ".";
+                    } else {
+                        List<Puja> pujasUsuario = pujaRepository.findByUsuarioId(comprador.getId());
+                        long otrosCompromisos = 0L;
+                        for (Puja p : pujasUsuario) {
+                            if (!p.getJugador().getId().equals(jugador.getId())) {
+                                otrosCompromisos = otrosCompromisos + p.getCantidad();
+                            }
+                        }
+
+                        long totalComprometido = otrosCompromisos + cantidad;
+                        long saldoSiGanaTodo = comprador.getPresupuesto() - totalComprometido;
+                        String avisoNegativo = "";
+
+                        if (saldoSiGanaTodo < 0) {
+                            avisoNegativo = " ⚠️ Aviso: si ganas todas tus pujas quedarás en negativo ("
+                                    + fantasyService.formatearDinero(saldoSiGanaTodo) + ").";
+                        }
+
+                        Optional<Puja> pujaOpt = pujaRepository.findByJugadorAndUsuario(jugador, comprador);
+
+                        if (pujaOpt.isPresent()) {
+                            Puja existente = pujaOpt.get();
+
+                            if (cantidad == existente.getCantidad()) {
+                                resultado = "❌ No has modificado el importe de tu puja.";
+                            } else {
+                                existente.setCantidad(cantidad);
+                                existente.setFecha(LocalDateTime.now(ZoneId.of("Europe/Madrid")));
+                                pujaRepository.save(existente);
+                                resultado = "✅ Puja actualizada a " + fantasyService.formatearDinero(cantidad)
+                                        + " por " + jugador.getNombre() + "." + avisoNegativo;
+                            }
+                        } else {
+                            Puja nuevaPuja = new Puja(jugador, comprador, cantidad);
+                            pujaRepository.save(nuevaPuja);
+                            resultado = "✅ Puja realizada de " + fantasyService.formatearDinero(cantidad)
+                                    + " por " + jugador.getNombre() + ". Se cobrará solo si ganas a las 0:00h."
+                                    + avisoNegativo;
+                        }
+                    }
+                }
+            }
+
+            return resultado;
+        }
+
+        @DeleteMapping("/pujas/{idJugador}/{idUsuario}")
+        @Transactional
+        public synchronized String eliminarPuja(@PathVariable Long idJugador, @PathVariable Long idUsuario) {
+            String resultado;
+            pujaService.resolverPujasAtrasadas();
+
+            if (fantasyService.getJornadaActiva().isBloqueada()) {
+                resultado = "⛔ No puedes eliminar pujas durante el bloqueo.";
+            } else if (fantasyService.isMercadoCerrado()) {
+                resultado = "⛔ MERCADO CERRADO EN ESTOS MOMENTOS ⛔";
+            } else {
+                Jugador jugador = jugadorRepository.findById(idJugador).orElseThrow();
+                Usuario usuario = usuarioRepository.findById(idUsuario).orElseThrow();
+                Optional<Puja> pujaOpt = pujaRepository.findByJugadorAndUsuario(jugador, usuario);
+
+                if (pujaOpt.isEmpty()) {
+                    resultado = "❌ No tienes ninguna puja activa por este jugador.";
+                } else {
+                    pujaRepository.delete(pujaOpt.get());
+                    resultado = "✅ Puja eliminada. Tu saldo no se ha modificado porque solo se cobra al ganar a las 0:00h.";
+                }
+            }
+
             return resultado;
         }
     }

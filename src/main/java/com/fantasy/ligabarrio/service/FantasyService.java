@@ -15,6 +15,9 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Comparator;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Random;
 
 @Service
 public class FantasyService {
@@ -89,7 +92,7 @@ public class FantasyService {
         return getJornadaActiva().getNumero();
     }
 
-    public String formatearDinero(int cantidad) {
+    public String formatearDinero(long cantidad) {
         return NumberFormat.getCurrencyInstance(Locale.of("es", "ES")).format(cantidad);
     }
 
@@ -129,5 +132,42 @@ public class FantasyService {
                 ofertaRepository.save(o);
             }
         }
+    }
+
+    public List<Jugador> getJugadoresMercadoHoy(List<Jugador> todos) {
+        List<Jugador> resultado = new ArrayList<>();
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+        long seed = hoy.toEpochDay() + desplazamiento;
+        List<Jugador> candidatosHoy = new ArrayList<>();
+
+        for (Jugador j : todos) {
+            boolean esCandidato = false;
+
+            if (j.getPropietario() == null) {
+                if (j.getFechaVenta() == null || !j.getFechaVenta().isEqual(hoy)) {
+                    esCandidato = true;
+                }
+            } else {
+                if (j.getFechaFichaje() != null && j.getFechaFichaje().isEqual(hoy)) {
+                    esCandidato = true;
+                }
+            }
+
+            if (esCandidato) {
+                candidatosHoy.add(j);
+            }
+        }
+
+        candidatosHoy.sort(Comparator.comparing(Jugador::getId));
+        Collections.shuffle(candidatosHoy, new Random(seed));
+
+        for (int i = 0; i < candidatosHoy.size() && i < 14; i++) {
+            Jugador j = candidatosHoy.get(i);
+            if (j.getPropietario() == null) {
+                resultado.add(j);
+            }
+        }
+
+        return resultado;
     }
 }

@@ -44,7 +44,7 @@ public class Jugador {
         this.clausula = this.valor;
     }
 
-    private int calcularPrecioFinal(int edad, double media) {
+    public int calcularPrecioFinal(int edad, double media) {
         //Precio base: 10.000 * (2.88 ^ media)
         double precioBase = 10_000 * Math.pow(2.88, media);
         double factorEdad = 1.0;

@@ -11,85 +11,50 @@ public class CalculadoraPuntosService {
     private final Random random = new Random();
 
     public int calcularPuntos(Actuacion a) {
-        int puntos = 1; //Por jugar el partido, +1. Si no ha jugado, no suma
+        int puntos = 1; // Por jugar el partido, +1. Si no ha jugado, no suma
 
         if (!a.isJugado()) {
-             puntos = 0;
-        }
-
-        String pos = a.getJugador().getPosicion().toUpperCase();
-
-        if (a.isVictoria()) { //VICTORIA --> +2 ASEGURADOS
-            puntos += 2;
-            puntos += random.nextInt(4); //Extras 0, 1, 2 O 3
-        } else if (a.isDerrota()) { //DERROTA --> -2 ASEGURADOS
-            puntos -= 2; //Lo cambiaré a -1 en la temporada 2027
-            puntos += random.nextInt(2); //0 o +1
+            puntos = 0;
         } else {
-            puntos += random.nextInt(2); //0 o +1
+            String pos = a.getJugador().getPosicion().toUpperCase();
+
+            if (a.isVictoria()) { // VICTORIA --> +2 ASEGURADOS
+                puntos += 2;
+                puntos += random.nextInt(4); // Extras 0, 1, 2 o 3
+            } else if (a.isDerrota()) {
+                puntos -= 1;
+                puntos += random.nextInt(2); // 0 o +1
+            } else {
+                puntos += random.nextInt(2); // 0 o +1
+            }
+
+            switch (pos) {
+                case "PORTERO":
+                    puntos += calcularGolesEncajados(a.getGolesEncajados(), 7, 4, 0, -2);
+                    puntos += (a.getGolesMarcados() * 10);
+                    puntos += (a.getAutogoles() * -3);
+                    break;
+
+                case "DEFENSA":
+                    puntos += calcularGolesEncajados(a.getGolesEncajados(), 5, 3, -1, -3);
+                    puntos += (a.getGolesMarcados() * 6);
+                    puntos += (a.getAutogoles() * -4);
+                    break;
+
+                case "MEDIO":
+                    puntos += calcularGolesEncajados(a.getGolesEncajados(), 4, 3, 0, -2);
+                    puntos += (a.getGolesMarcados() * 5);
+                    puntos += (a.getAutogoles() * -3);
+                    break;
+
+                case "DELANTERO":
+                    puntos += calcularGolesEncajados(a.getGolesEncajados(), 3, 2, 0, -1);
+                    puntos += (a.getGolesMarcados() * 4);
+                    puntos += (a.getAutogoles() * -3);
+                    break;
+            }
         }
 
-        switch (pos) {
-            case "PORTERO":
-                //1 - Goles Encajados:
-                //    - 0 goles: +7 pts
-                //    - <3 goles: +4 pts
-                //    - 3-6 goles: 0 pts
-                //    - >6 goles: -2 pts
-                puntos += calcularGolesEncajados(a.getGolesEncajados(), 7, 4, 0, -2);
-
-                //2 - Goles Marcados:
-                puntos += (a.getGolesMarcados() * 10);
-
-                //3 - Autogoles: (-3)
-                puntos += (a.getAutogoles() * -3);
-                break;
-
-            case "DEFENSA":
-                //1 - Goles Encajados:
-                //    - 0 goles: +5 pts
-                //    - <3 goles: +3 pts
-                //    - 3-6 goles: -1 pt
-                //    - >6 goles: -3 pts
-                puntos += calcularGolesEncajados(a.getGolesEncajados(), 5, 3, -1, -3);
-
-                //2 - Goles Marcados:
-                puntos += (a.getGolesMarcados() * 6);
-
-                //3 - Autogoles: (-4)
-                puntos += (a.getAutogoles() * -4);
-                break;
-
-            case "MEDIO":
-                //1 - Goles Encajados:
-                //    - 0 goles: +4 pts
-                //    - <3 goles: +3 pts
-                //    - 3-6 goles: 0 pts
-                //    - >6 goles: -2 pts
-                puntos += calcularGolesEncajados(a.getGolesEncajados(), 4, 3, 0, -2);
-
-                //2 - Goles Marcados:
-                puntos += (a.getGolesMarcados() * 5);
-
-                //3 - Autogoles:
-                puntos += (a.getAutogoles() * -3);
-                break;
-
-            case "DELANTERO":
-                //1 - Goles Encajados:
-                //    - 0 goles: +3 pts
-                //    - <3 goles: +2 pts
-                //    - 3-6 goles: 0 pts
-                //    - >6 goles: -1 pts
-                puntos += calcularGolesEncajados(a.getGolesEncajados(), 3, 2, 0, -1);
-
-                //2 - Goles Marcados:
-                puntos += (a.getGolesMarcados() * 4);
-
-                //3 - Autogoles:
-                puntos += (a.getAutogoles() * -3);
-                break;
-        }
         return puntos;
     }
 

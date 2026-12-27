@@ -493,6 +493,8 @@ nav button.admin-tab.active {
   padding: 10px 15px;
   border-radius: 8px;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .timer-badge {
@@ -855,4 +857,123 @@ nav button.admin-tab.active {
   border-radius: 50%;
   display: inline-block;
   box-shadow: 0 0 5px #4caf50;
+}
+
+/* --- Sistema de Pujas en Mercado --- */
+.pujas-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.pujas-badge .pujas-count {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 0.75rem;
+}
+
+.pujas-1 {
+  background: linear-gradient(135deg, rgba(26, 35, 126, 0.92), rgba(2, 136, 209, 0.92));
+  border-color: rgba(255, 214, 0, 0.8);
+}
+
+.pujas-2 {
+  background: linear-gradient(135deg, #ef6c00, #ffa726);
+  box-shadow: 0 3px 12px rgba(239, 108, 0, 0.55);
+}
+
+.pujas-caliente {
+  background: linear-gradient(135deg, #c62828, #ff6f00);
+  box-shadow: 0 3px 14px rgba(211, 47, 47, 0.65);
+  animation: pujasPulse 1.6s infinite;
+}
+
+@keyframes pujasPulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.7), 0 3px 14px rgba(211, 47, 47, 0.6);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 8px rgba(255, 87, 34, 0), 0 3px 16px rgba(211, 47, 47, 0.75);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 87, 34, 0), 0 3px 14px rgba(211, 47, 47, 0.6);
+  }
+}
+
+.mi-puja-tag {
+  background: #e3f2fd;
+  color: #0d47a1;
+  border: 1px solid #90caf9;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 0.78em;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.btn-pujar {
+  background: linear-gradient(135deg, #0288d1, #1a237e);
+  color: white;
+}
+
+.btn-pujar-editar {
+  background: linear-gradient(135deg, #f57c00, #ef6c00);
+  color: white;
+}
+
+.btn-pujar-eliminar {
+  background: #d32f2f;
+  color: white;
+  padding: 8px 0;
+}
+
+.saldo-pujas {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #ff8a80;
+  background: rgba(211, 47, 47, 0.28);
+  border: 1px solid rgba(255, 138, 128, 0.55);
+  border-radius: 6px;
+  padding: 2px 7px;
+  margin-top: 3px;
+  align-self: flex-start;
+  line-height: 1.2;
+}
+
+.aviso-negativo {
+  display: block;
+  margin-top: 8px;
+  padding: 7px 9px;
+  background: #ffebee;
+  color: #c62828;
+  border: 1px solid #ef9a9a;
+  border-radius: 6px;
+  font-weight: 700;
+  line-height: 1.35;
 }

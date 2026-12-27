@@ -12,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import com.fantasy.ligabarrio.service.PujaService;
 
 @RestController
 @CrossOrigin(origins = "*")
@@ -25,11 +26,14 @@ public class FantasyController {
     private final NoticiaRepository noticiaRepository;
     private final FantasyService fantasyService;
     private final Map<Long, LocalDateTime> usuariosOnline = new ConcurrentHashMap<>();
+    private final PujaRepository pujaRepository;
+    private final PujaService pujaService;
 
     public FantasyController(EquipoRepository equipoRepository, JugadorRepository jugadorRepository,
                              UsuarioRepository usuarioRepository, JornadaRepository jornadaRepository,
                              ActuacionRepository actuacionRepository, NoticiaRepository noticiaRepository,
-                             FantasyService fantasyService) {
+                             FantasyService fantasyService, PujaRepository pujaRepository,
+                             PujaService pujaService) {
         this.equipoRepository = equipoRepository;
         this.jugadorRepository = jugadorRepository;
         this.usuarioRepository = usuarioRepository;
@@ -37,6 +41,8 @@ public class FantasyController {
         this.actuacionRepository = actuacionRepository;
         this.noticiaRepository = noticiaRepository;
         this.fantasyService = fantasyService;
+        this.pujaRepository = pujaRepository;
+        this.pujaService = pujaService;
     }
 
     @GetMapping("/jornada/actual")
@@ -99,47 +105,54 @@ public class FantasyController {
     }
 
     @GetMapping("/mercado-diario")
-    public List<Jugador> getMercadoDiario() {
-        List<Jugador> resultado = new ArrayList<>();
+    public List getMercadoDiario(@RequestParam(required = false) Long usuarioId) {
+        pujaService.resolverPujasAtrasadas();
+        List resultado = new ArrayList<>();
+        List<Jugador> jugadoresMercado = fantasyService.getJugadoresMercadoHoy(jugadorRepository.findAll());
 
-        //Fecha actual, semilla y todos los jugadores
-        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
-        long seed = hoy.toEpochDay() + fantasyService.getDesplazamiento();
-        List<Jugador> todos = jugadorRepository.findAll();
-        List<Jugador> candidatosHoy = new ArrayList<>();
+        for (Jugador j : jugadoresMercado) {
+            List<Puja> pujasJugador = pujaRepository.findByJugador(j);
+            int numPujas = pujasJugador.size();
+            int miPuja = 0;
 
-        for (Jugador j : todos) {
-            boolean esCandidato = false;
-
-            if (j.getPropietario() == null) { //Si es libre, entra al sorteo si NO ha sido vendido hoy al mercado
-                if (j.getFechaVenta() == null || !j.getFechaVenta().isEqual(hoy)) {
-                    esCandidato = true;
-                }
-            } else { //Si no es libre, entra al sorteo SOLO si ha sido fichado hoy (para mantener el orden)
-                if (j.getFechaFichaje() != null && j.getFechaFichaje().isEqual(hoy)) {
-                    esCandidato = true;
+            if (usuarioId != null) {
+                for (int i = 0; i < pujasJugador.size() && miPuja == 0; i++) {
+                    Puja p = pujasJugador.get(i);
+                    if (p.getUsuario().getId().equals(usuarioId)) {
+                        miPuja = p.getCantidad();
+                    }
                 }
             }
 
-            if (esCandidato) {
-                candidatosHoy.add(j);
+            String urlImagen;
+            if (j.getUrlImagen() != null) {
+                urlImagen = j.getUrlImagen();
+            } else {
+                urlImagen = "";
             }
+
+            String estado;
+            if (j.getEstado() != null) {
+                estado = j.getEstado();
+            } else {
+                estado = "DISPONIBLE";
+            }
+
+            Map<String, Object> mapJugador = new HashMap<>();
+            mapJugador.put("id", j.getId());
+            mapJugador.put("nombre", j.getNombre());
+            mapJugador.put("posicion", j.getPosicion());
+            mapJugador.put("valor", j.getValor());
+            mapJugador.put("clausula", j.getClausula());
+            mapJugador.put("puntosAcumulados", j.getPuntosAcumulados());
+            mapJugador.put("urlImagen", urlImagen);
+            mapJugador.put("estado", estado);
+            mapJugador.put("numPujas", numPujas);
+            mapJugador.put("miPuja", miPuja);
+
+            resultado.add(mapJugador);
         }
 
-        //Ordenamos por ID para que el orden inicial siempre sea exacto antes de barajar
-        candidatosHoy.sort(Comparator.comparing(Jugador::getId));
-
-        //Barajamos la lista usando la semilla
-        Collections.shuffle(candidatosHoy, new Random(seed));
-
-        for (int i = 0; (i < candidatosHoy.size() && i < 14); i++) {
-            Jugador j = candidatosHoy.get(i);
-
-            //Solo lo añadimos al resultado final si sigue libre
-            if (j.getPropietario() == null) {
-                resultado.add(j);
-            }
-        }
         return resultado;
     }
 
@@ -774,5 +787,22 @@ public class FantasyController {
             resultado.add(mapJugador);
         }
         return resultado;
+    }
+
+    @GetMapping("/pujas/resumen/{usuarioId}")
+    public Map<String, Object> getResumenPujas(@PathVariable Long usuarioId) {
+        pujaService.resolverPujasAtrasadas();
+        List<Puja> pujasUsuario = pujaRepository.findByUsuarioId(usuarioId);
+        long totalPujas = 0L;
+
+        for (Puja p : pujasUsuario) {
+            totalPujas = totalPujas + p.getCantidad();
+        }
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("totalPujas", totalPujas);
+        respuesta.put("numPujas", pujasUsuario.size());
+
+        return respuesta;
     }
 }
