@@ -15,7 +15,7 @@
 
     <!-- Hojas de estilo CSS -->
     <link rel="stylesheet" href="css/global.css">
-    <link rel="stylesheet" href="css/fantasy.css?v=8">
+    <link rel="stylesheet" href="css/fantasy.css?v=9">
 </head>
 <body>
 
@@ -82,13 +82,16 @@
 
 <!-- Mi alineación -->
 <div id="sec-alineacion" class="seccion oculto">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
         <h3>Alineación <span style="font-size:0.7em; color:#1565c0;">(Jornada <span id="num-jornada-alineacion"></span>)</span></h3>
-        <span style="background:#e3f2fd; padding:3px 10px; border-radius:15px; color:#0d47a1; font-weight:bold; font-size:0.9em;">
-                <span id="contador-alineados">0</span>/7
-            </span>
+        <div style="display:flex; align-items:center; gap:6px;">
+            <span id="badge-capitan-alineacion" class="capitan-header-badge sin-capitan">👑 Sin capitán</span>
+            <span style="background:#e3f2fd; padding:3px 10px; border-radius:15px; color:#0d47a1; font-weight:bold; font-size:0.9em;">
+            <span id="contador-alineados">0</span>/7
+        </span>
+        </div>
     </div>
-    <p style="font-size:0.8em; color:#d32f2f;" id="aviso-saldo" class="oculto">⚠️ Si tu saldo es negativo, harás 0 puntos.</p>
+    <p style="font-size:0.8em; color:#d32f2f;" id="aviso-saldo" class="oculto">⚠️ Si tu saldo es negativo, no puntuarás.</p>
     <div id="grid-alineacion" class="grid-jugadores">Cargando...</div>
     <button class="btn-action-big" onclick="guardarAlineacion()">💾 GUARDAR ALINEACIÓN</button>
 </div>
@@ -98,7 +101,7 @@
     <div class="market-header">
         <span style="font-weight:bold; font-size:1.1rem;">Mercado</span>
         <div id="msg-mercado-cerrado" class="oculto" style="font-size:0.8em; color:#d32f2f;">⛔ Cerrado de 21:30 a 10:00</div>
-        <span style="font-size:0.7em; color:#666;">Pujas se resuelven en: </span>
+        <span style="font-size:0.7em; color:#666;">Los resultados de las pujas se ven en: </span>
         <div id="market-countdown" class="timer-badge">--:--:--</div>
     </div>
     <div id="grid-mercado" class="grid-jugadores">Cargando...</div>
@@ -116,6 +119,7 @@
         <h3 id="titulo-espia" style="margin:0; color:#1a237e;">Equipo Rival</h3>
         <button class="btn-back-red" onclick="cambiarPestaña('rivales')"> Volver </button>
     </div>
+    <div id="info-capitan-rival" class="capitan-rival-banner oculto"></div>
     <div id="grid-rival" class="grid-jugadores">Cargando...</div>
 </div>
 
@@ -374,6 +378,6 @@
 <!-- CARGA DE ARCHIVOS JAVASCRIPT -->
 <script src="js/utiles.js?v=8"></script>
 <script src="js/push.js?v=1"></script>
-<script src="js/fantasy.js?v=9"></script>
+<script src="js/fantasy.js?v=10"></script>
 </body>
 </html>

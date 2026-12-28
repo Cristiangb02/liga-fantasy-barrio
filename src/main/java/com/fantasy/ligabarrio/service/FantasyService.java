@@ -113,7 +113,10 @@ public class FantasyService {
     }
 
     public String formatearDinero(long cantidad) {
-        return NumberFormat.getCurrencyInstance(Locale.of("es", "ES")).format(cantidad);
+        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("es", "ES"));
+        nf.setMinimumFractionDigits(0);
+        nf.setMaximumFractionDigits(0);
+        return nf.format(cantidad);
     }
 
     public int getPesoPosicion(String pos) {

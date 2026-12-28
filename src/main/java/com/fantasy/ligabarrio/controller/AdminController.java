@@ -83,7 +83,7 @@ public class AdminController {
             resultado.add(a.getJugador());
         }
 
-        // Ordenamos
+        //Ordenamos
         resultado.sort((j1, j2) -> {
             int p1 = fS.getPesoPosicion(j1.getPosicion());
             int p2 = fS.getPesoPosicion(j2.getPosicion());
@@ -115,8 +115,11 @@ public class AdminController {
         resultado.sort((j1, j2) -> {
             int p1 = fS.getPesoPosicion(j1.getPosicion());
             int p2 = fS.getPesoPosicion(j2.getPosicion());
-            if (p1 != p2) return Integer.compare(p1, p2);
-            else return j1.getNombre().compareToIgnoreCase(j2.getNombre());
+            if (p1 != p2)  {
+                return Integer.compare(p1, p2);
+            } else  {
+                return j1.getNombre().compareToIgnoreCase(j2.getNombre());
+            }
         });
         return resultado;
     }
@@ -145,7 +148,7 @@ public class AdminController {
                 }
             }
 
-            // Agrupamos por ID de jugador
+            //Agrupamos por ID de jugador
             Map<Long, List<Actuacion>> porJugador = new HashMap<>();
             for (Actuacion a : todas) {
                 Long idJugador = a.getJugador().getId();
@@ -194,7 +197,7 @@ public class AdminController {
         return resultado;
     }
 
-    // POST-MAPPING
+    //POST-MAPPING
     @PostMapping("/registrar")
     public String registrarActa(@RequestBody Map<String, Object> datos) {
         String resultado;
@@ -261,9 +264,9 @@ public class AdminController {
         joR.save(actual);
 
         if (actual.isBloqueada()) {
-            pushService.enviarATodos("🔒 Mercado bloqueado", "La jornada está bloqueada. No se permiten cambios ni pujas.");
+            pushService.enviarATodos("⚽ ¡Hoy es día de partido!", "El mercado ya está bloqueado. Recuerda guardar la alineación ¡o no puntuarás esta jornada!.");
         } else {
-            pushService.enviarATodos("🔓 ¡Mercado abierto!", "El bloqueo ha terminado. Ya puedes fichar y alinear.");
+            pushService.enviarATodos("🔓 ¡Fin de la jornada!", "El bloqueo ha terminado. Ya puedes fichar y alinear.");
         }
 
         return resultado;
@@ -286,11 +289,16 @@ public class AdminController {
 
             } else {
                 int total = 0;
+                Long capitanId = (e.getCapitan() != null) ? e.getCapitan().getId() : null;
 
                 for (Jugador j : e.getJugadoresAlineados()) {
                     Optional<Actuacion> actuacionOpt = aR.findByJugadorAndJornada(j, actual);
                     if (actuacionOpt.isPresent()) {
-                        total = total + actuacionOpt.get().getPuntosTotales();
+                        int pts = actuacionOpt.get().getPuntosTotales();
+                        if (capitanId != null && capitanId.equals(j.getId())) {
+                            pts = pts * 2;
+                        }
+                        total = total + pts;
                     }
                 }
 
@@ -298,7 +306,7 @@ public class AdminController {
                 er.save(e);
                 res.append("✅ ").append(u.getNombre()).append(": ").append(total).append("p\n");
             }
-        }
+            }
 
         Jornada nueva = new Jornada();
         nueva.setNumero(actual.getNumero() + 1);
@@ -309,8 +317,8 @@ public class AdminController {
         nR.save(new Noticia("🏁 JORNADA " + actual.getNumero() + " FINALIZADA con éxito."));
 
         pushService.enviarATodos(
-                "🏁 Jornada " + actual.getNumero() + " finalizada",
-                "¡Ya están los resultados! Entra para ver tus puntos y la clasificación."
+                "🏁 La jornada " + actual.getNumero() + " ha terminado",
+                "¡Ya están los resultados! Entra para recoger tu dinero y ver los puntos y la clasificación."
         );
 
         resultado = "✅ Jornada terminada.";
@@ -328,7 +336,7 @@ public class AdminController {
         nR.save(new Noticia("👋 BIENVENIDA: " + u.getNombre() + " ha entrado a la liga."));
 
         pushService.enviarATodos(
-                "👋 Nuevo mánager en la liga",
+                "¡Nuevo mánager en la liga!",
                 u.getNombre() + " ha entrado a la liga."
         );
 
@@ -558,8 +566,15 @@ public class AdminController {
 
             List<Equipo> todosEquipos = er.findAll();
             for (Equipo equipo : todosEquipos) {
-                if (equipo.getJugadoresAlineados().contains(j)) {
-                    equipo.getJugadoresAlineados().remove(j);
+                boolean modificado = false;
+                if (equipo.getJugadoresAlineados().removeIf(jug -> jug.getId().equals(j.getId()))) {
+                    modificado = true;
+                }
+                if (equipo.getCapitan() != null && equipo.getCapitan().getId().equals(j.getId())) {
+                    equipo.setCapitan(null);
+                    modificado = true;
+                }
+                if (modificado) {
                     er.save(equipo);
                 }
             }
@@ -616,9 +631,9 @@ public class AdminController {
 
         Actuacion acta;
         if (!actas.isEmpty()) {
-            acta = actas.get(0); // Si ya existe, la actualizamos
+            acta = actas.get(0); //Si ya existe, la actualizamos
         } else {
-            acta = new Actuacion(jugador, jornada); // Si no existe, la creamos
+            acta = new Actuacion(jugador, jornada); //Si no existe, la creamos
         }
 
         acta.setPuntosTotales(puntos);
@@ -675,11 +690,11 @@ public class AdminController {
 
         fS.incrementarDesplazamiento();
         puR.deleteAll();
-        nR.save(new Noticia("🛒 MERCADO: El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."));
+        nR.save(new Noticia(" 🛒 MERCADO: El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."));
 
         pushService.enviarATodos(
-                "🛒 Mercado renovado",
-                "El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."
+                " 🛒 Mercado renovado",
+                " El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."
         );
 
         resultado = "✅ Nuevo mercado generado. Se han eliminado las pujas activas sin modificar los saldos.";

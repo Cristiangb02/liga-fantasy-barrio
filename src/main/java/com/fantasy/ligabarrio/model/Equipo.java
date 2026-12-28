@@ -18,7 +18,12 @@ public class Equipo {
 
     @ManyToMany
     private List<Jugador> jugadoresAlineados;
-    private int puntosTotalesJornada;    
+
+    @ManyToOne
+    @JoinColumn(name = "capitan_id", nullable = true)
+    private Jugador capitan;
+
+    private int puntosTotalesJornada;
     private boolean reclamado;
 
     public Equipo() {
@@ -27,7 +32,7 @@ public class Equipo {
     public Equipo(Usuario usuario, Jornada jornada) {
         this.usuario = usuario;
         this.jornada = jornada;
-        this.reclamado = false; 
+        this.reclamado = false;
     }
 
     public Long getId() { return id; }
@@ -37,9 +42,10 @@ public class Equipo {
     public void setJornada(Jornada jornada) { this.jornada = jornada; }
     public List<Jugador> getJugadoresAlineados() { return jugadoresAlineados; }
     public void setJugadoresAlineados(List<Jugador> jugadoresAlineados) { this.jugadoresAlineados = jugadoresAlineados; }
+    public Jugador getCapitan() { return capitan; }
+    public void setCapitan(Jugador capitan) { this.capitan = capitan; }
     public int getPuntosTotalesJornada() { return puntosTotalesJornada; }
     public void setPuntosTotalesJornada(int puntosTotalesJornada) { this.puntosTotalesJornada = puntosTotalesJornada; }
     public boolean isReclamado() { return reclamado; }
     public void setReclamado(boolean reclamado) { this.reclamado = reclamado; }
 }
-

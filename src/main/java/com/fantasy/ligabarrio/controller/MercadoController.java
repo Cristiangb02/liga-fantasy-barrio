@@ -168,8 +168,14 @@ public class MercadoController {
                         .filter(e -> e.getJornada().getId().equals(jornadaActual.getId()))
                         .findFirst()
                         .ifPresent(e -> {
-                            e.getJugadoresAlineados().remove(jugador);
-                            equipoRepository.save(e);
+                            boolean cambio = e.getJugadoresAlineados().removeIf(j -> j.getId().equals(jugador.getId()));
+                            if (e.getCapitan() != null && e.getCapitan().getId().equals(jugador.getId())) {
+                                e.setCapitan(null);
+                                cambio = true;
+                            }
+                            if (cambio) {
+                                equipoRepository.save(e);
+                            }
                         });
 
                 oferta.setEstado("ACEPTADA");
@@ -245,11 +251,19 @@ public class MercadoController {
                 // Quitamos el jugador de la alineación de la víctima
                 Jornada jornadaActual = fantasyService.getJornadaActiva();
                 List<Equipo> equiposDeLaVictima = equipoRepository.findByUsuario(victima);
+                boolean eraCapitan = false;
 
                 for (Equipo equipo : equiposDeLaVictima) {
-                    if (equipo.getJornada().getId().equals(jornadaActual.getId())) { // El equipo de la jornada actual
-                        equipo.getJugadoresAlineados().remove(jugador);
-                        equipoRepository.save(equipo);
+                    if (equipo.getJornada().getId().equals(jornadaActual.getId())) {
+                        boolean cambio = equipo.getJugadoresAlineados().removeIf(j -> j.getId().equals(jugador.getId()));
+                        if (equipo.getCapitan() != null && equipo.getCapitan().getId().equals(jugador.getId())) {
+                            equipo.setCapitan(null);
+                            eraCapitan = true;
+                            cambio = true;
+                        }
+                        if (cambio) {
+                            equipoRepository.save(equipo);
+                        }
                     }
                 }
 
@@ -305,8 +319,14 @@ public class MercadoController {
                 Jornada jornadaActual = fantasyService.getJornadaActiva();
                 for (Equipo e : equipoRepository.findByUsuario(vendedor)) {
                     if (e.getJornada().getId().equals(jornadaActual.getId())) {
-                        e.getJugadoresAlineados().remove(jugador);
-                        equipoRepository.save(e);
+                        boolean cambio = e.getJugadoresAlineados().removeIf(j -> j.getId().equals(jugador.getId()));
+                        if (e.getCapitan() != null && e.getCapitan().getId().equals(jugador.getId())) {
+                            e.setCapitan(null);
+                            cambio = true;
+                        }
+                        if (cambio) {
+                            equipoRepository.save(e);
+                        }
                     }
                 }
 

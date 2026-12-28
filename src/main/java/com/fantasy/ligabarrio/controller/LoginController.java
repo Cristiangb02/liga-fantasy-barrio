@@ -40,7 +40,7 @@ public class LoginController {
 
             if (esPrimero) {
                 noticiaRepository.save(new Noticia(datos.getNombre() + " ha inaugurado la liga como Admin."));
-                resultado = "✅ ¡Liga inaugurada! Eres el Admin.";
+                resultado = "✅ ¡Liga inaugurada!";
             } else {
                 resultado = "✅ Solicitud enviada. Contacta con el creador de la app por Whatsapp para que te acepte y luego pulsa el botón 'Entrar'.";
             }

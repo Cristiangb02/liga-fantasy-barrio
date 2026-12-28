@@ -3,6 +3,8 @@ let totalPujasActivas = 0;
 let listaUsuariosOnline = [];
 let modalCallback = null;
 let miPuestoActual = "--º";
+let capitanSeleccionadoId = null;
+let capitanesJornada = {};
 
 document.getElementById('btn-modal-ok').onclick = () => { if(modalCallback) modalCallback(); };
 document.getElementById('btn-modal-cancel').onclick = cerrarModal;
@@ -207,7 +209,7 @@ function iniciarContadorMercado() {
         const diferencia = midnightMadrid - nowMadrid; //Medido en milisegundos
 
         if (diferencia > 0) {
-        //Fórmulas para dividir y convertir los ms en horas, min y segundos.
+            //Fórmulas para dividir y convertir los ms en horas, min y segundos.
             const h = Math.floor((diferencia % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
             const m = Math.floor((diferencia % (1000 * 60 * 60)) / (1000 * 60));
             const s = Math.floor((diferencia % (1000 * 60)) / 1000);
@@ -248,23 +250,35 @@ function cargarTodo() {
         document.getElementById('num-jornada-alineacion').innerText = n;
     });
 
-    fetch('/jugadores').then(r=>r.json()).then(jugadores => { //Petición de todos los jugadores que hay en la BD
+    fetch('/jugadores').then(r => r.json()).then(jugadores => {
         window.todosLosJugadores = jugadores;
-        pintarPlantilla(jugadores); //Para solo pintar los que sean del usuario
+        pintarPlantilla(jugadores);
         pintarRanking(jugadores);
 
-        fetch(`/alineacion/${usuarioId}`).then(r => r.json()).then(alineados => { //Para ver qué jugadores están alineeados
+        Promise.all([
+            fetch(`/alineacion/${usuarioId}?t=` + new Date().getTime()).then(r => r.json()),
+            fetch('/alineacion/capitanes?t=' + new Date().getTime()).then(r => r.json()).catch(() => ({}))
+        ]).then(([alineados, caps]) => {
+            capitanesJornada = caps || {};
             const idsAlineados = new Set(alineados.map(a => a.id));
+            const miCap = capitanesJornada[String(usuarioId)];
+            capitanSeleccionadoId = (miCap && miCap.capitanId && idsAlineados.has(miCap.capitanId))
+                ? miCap.capitanId
+                : null;
             pintarAlineacion(jugadores, idsAlineados);
+            if (window.ultimosUsuarios) {
+                pintarRivales(window.ultimosUsuarios);
+            }
         });
     });
 
-    //Para la lista de los jugadores libres de mercado (?t añade la hora exacta al final de la URL para que el navegador descargue los datos nuevos.
+    //Para la lista de los jugadores libres de mercado (?t añade la hora exacta al final de la URL para que el navegador descargue los datos nuevos.)
     fetch('/mercado-diario?usuarioId=' + usuarioId + '&t=' + new Date().getTime()).then(r=>r.json()).then(mercado => {
         pintarMercado(mercado);
     });
 
     fetch('/usuarios').then(r=>r.json()).then(usuarios => { //Pide la lista de todos los usuarios
+        window.ultimosUsuarios = usuarios;
         pintarRivales(usuarios);
 
         const yo = usuarios.find(u => u.id == usuarioId);
@@ -338,14 +352,14 @@ function pintarRanking(jugadores) {
     let lista = [...jugadores]; //Crea una copia exacta de la lista original con "..."
     lista.sort((a, b) => {
         if (b.puntosAcumulados !== a.puntosAcumulados) {
-            return b.puntosAcumulados - a.puntosAcumulados; //Se ordena de mayor a menor. JS sabe quién va primero al restar b-a
+            return b.puntosAcumulados - a.puntosAcumulados; //Se ordena de mayor a menor.
         }
         return a.nombre.localeCompare(b.nombre); //Si hay empate, el nombre decide el desempate
     });
 
-    let html = lista.map((j, i) => { //Para recorrer crear el HTML de la lista anterior
+    let html = lista.map((j, i) => {
         let extraClass = '';
-        let icon = `#${i+1}`; //Texto para la pos
+        let icon = `#${i+1}`;
         if (i === 0) {
             extraClass = 'top-1';
             icon = '🥇';
@@ -357,7 +371,7 @@ function pintarRanking(jugadores) {
             icon = '🥉';
         }
 
-        let img = 'https://via.placeholder.com/150'; //Imagen por defecto si no tiene foto
+        let img = 'https://via.placeholder.com/150';
         if (j.urlImagen && j.urlImagen.startsWith('/')) {
             img = j.urlImagen;
         } else if (j.urlImagen) {
@@ -384,7 +398,7 @@ function pintarRanking(jugadores) {
 }
 
 function cargarHistorial() {
-    fetch('/historial/' + usuarioId).then(r=>r.json()).then(historial => { //Petición con la ID del usuario para ver sus jornadas
+    fetch('/historial/' + usuarioId).then(r => r.json()).then(historial => {
         const div = document.getElementById('lista-historial');
 
         if (historial.length === 0) {
@@ -394,21 +408,25 @@ function cargarHistorial() {
 
         div.innerHTML = historial.map(h => {
             let jugadoresHtml = h.jugadores.map(j => {
-                let colorClass;
-
+                let colorClass = 'text-orange';
                 if (j.puntos > 0) {
                     colorClass = 'text-green';
                 } else if (j.puntos < 0) {
                     colorClass = 'text-red';
-                } else {
-                    colorClass = 'text-orange';
                 }
 
+                const esCap = Boolean(j.esCapitan);
+                const claseCap = esCap ? 'player-mini-capitan' : '';
+                const badgeCap = esCap ? '<span class="mini-cap-badge" title="Capitán ×2">C</span>' : '';
+                const textoMult = (esCap && typeof j.puntosBase === 'number')
+                    ? `<small class="mini-cap-mult">(${j.puntosBase}×2)</small>`
+                    : '';
+
                 return `
-                <div class="player-mini">
-                    <div style="display:flex; justify-content:space-between;">
-                        <strong>${j.nombre}</strong>
-                        <span class="mini-puntos ${colorClass}">${j.puntos}</span>
+                <div class="player-mini ${claseCap}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                        <strong>${j.nombre}${badgeCap}</strong>
+                        <span class="mini-puntos ${colorClass}">${j.puntos}${textoMult}</span>
                     </div>
                     <span class="mini-pos">${j.posicion}</span>
                 </div>`;
@@ -429,8 +447,8 @@ function cargarHistorial() {
 }
 
 function cargarNoticias() {
-    fetch('/noticias').then(r=>r.json()).then(noticias => { //Petición para descargar las noticias más recientes y pasarlas a JSON
-        let html = noticias.map(n => { //Para recorrer cada noticia
+    fetch('/noticias').then(r=>r.json()).then(noticias => {
+        let html = noticias.map(n => {
             let extraClass = '';
 
             if (n.mensaje.includes("CLAUSULAZO") || n.mensaje.includes("ADMIN")) {
@@ -442,13 +460,12 @@ function cargarNoticias() {
 
         const container = document.getElementById('lista-noticias');
 
-        if (container.innerHTML !== html) { //Solo pinta las noticias si no estaban ya pintadas las mismas
+        if (container.innerHTML !== html) {
             container.innerHTML = html || '<p>No hay noticias.</p>';
         }
     });
 
-    fetch('/premios-pendientes/' + usuarioId).then(r=>r.json()).then(premios => { //Petición para ver si el usuario tiene
-    //MVP para reclamar
+    fetch('/premios-pendientes/' + usuarioId).then(r=>r.json()).then(premios => {
         const zonaPremios = document.getElementById('zona-premios');
 
         if (premios.length > 0) {
@@ -488,7 +505,7 @@ function reclamar(idEquipo) {
 }
 
 function cargarUsuariosAdmin() {
-    fetch('/admin/usuarios-gestion').then(r => r.json()).then(usuarios => { //Petición de todos los usuarios activos
+    fetch('/admin/usuarios-gestion').then(r => r.json()).then(usuarios => {
         document.getElementById('admin-lista-usuarios').innerHTML = usuarios.map(u => {
             let adminTexto = "";
 
@@ -516,26 +533,23 @@ function cargarUsuariosAdmin() {
             `;
         }).join('');
 
-        const selectPuntos = document.getElementById('admin-usuario-puntos'); //
-
+        const selectPuntos = document.getElementById('admin-usuario-puntos');
         if (selectPuntos) {
             selectPuntos.innerHTML = usuarios.map(u => `<option value="${u.id}">${u.nombre}</option>`).join('');
         }
 
         const selectSaldo = document.getElementById('admin-usuario-saldo');
-
         if (selectSaldo) {
             selectSaldo.innerHTML = `<option value="0">🌍 TODOS LOS MÁNAGERS</option>` + usuarios.map(u => `<option value="${u.id}">${u.nombre}</option>`).join('');
         }
 
         const selectAvatar = document.getElementById('admin-usuario-avatar');
-
         if (selectAvatar) {
             selectAvatar.innerHTML = usuarios.map(u => `<option value="${u.id}">${u.nombre}</option>`).join('');
         }
     });
 
-    fetch('/admin/pendientes').then(r => r.json()).then(pendientes => { //Petición para ver si hay solicitudes pendientes
+    fetch('/admin/pendientes').then(r => r.json()).then(pendientes => {
         const div = document.getElementById('admin-lista-pendientes');
 
         if(pendientes.length === 0) {
@@ -561,14 +575,14 @@ function gestionarUsuario(id, accion) {
         metodo = 'POST';
     }
 
-    fetch(`/admin/${accion}/${id}`, { method: metodo }) //Crea la orden al servidor con la ruta exacta
-    .then(r => r.text()) //Envía la respuesta al servidor y la transforma en texto plano
-    .then(msg => { //Coge ese mensaje y ejecuta el siguiente bloque
+    fetch(`/admin/${accion}/${id}`, { method: metodo })
+    .then(r => r.text())
+    .then(msg => {
         mostrarModal("Gestión", msg, 'confirm', () => cargarUsuariosAdmin());
     });
 }
 
-function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va la carta (alinear, fichar, robar o gestión)
+function crearCarta(j, tipo, alineado = false, esCapitan = false) {
     let img = 'https://via.placeholder.com/150';
     let precio = formatoDinero.format(j.valor);
     let clausula = formatoDinero.format(j.clausula);
@@ -589,7 +603,7 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
     let contenidoSuperior = "";
     let contenidoInferior = "";
 
-    if (j.urlImagen && j.urlImagen.startsWith('/')) { //Si el jugador ya tiene foto en la BD
+    if (j.urlImagen && j.urlImagen.startsWith('/')) {
         img = j.urlImagen;
     } else if (j.urlImagen) {
         img = j.urlImagen;
@@ -598,8 +612,12 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
     accionDetalle = `onclick="verDetalleJugador(${j.id}, '${j.nombre}', '${img}', '${j.posicion}')"`;
 
     if (alineado) {
-        extraClass = 'alineado'; //CSS
+        extraClass = 'alineado';
         checked = 'checked';
+    }
+
+    if (esCapitan && (tipo === 'alinear' || tipo === 'robar')) {
+        extraClass = (extraClass ? extraClass + ' ' : '') + 'es-capitan';
     }
 
     if (j.blindado) {
@@ -612,9 +630,9 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
     }
 
     if (j.puntosAcumulados < 0) {
-        colorTriangulo = 'triangle-neg'; //(<0 puntos)
+        colorTriangulo = 'triangle-neg';
     } else if (j.puntosAcumulados === 0) {
-        colorTriangulo = 'triangle-neu'; //neutro (0 puntos)
+        colorTriangulo = 'triangle-neu';
     }
 
     //Insignia de número de pujas en el mercado
@@ -642,7 +660,12 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
 
     //Botones según la pestaña
     if (tipo === 'alinear') {
-        contenido = `<div class="alineacion-overlay"><input type="checkbox" class="check-alinear" value="${j.id}" ${checked} onclick="actualizarContador(this)"></div>`;
+        const claseCapBtn = esCapitan ? 'btn-capitan activo' : (alineado ? 'btn-capitan' : 'btn-capitan deshabilitado');
+        const tituloCap = esCapitan ? 'Quitar capitanía' : 'Hacer capitán (×2)';
+        contenido = `<div class="alineacion-overlay">
+            <button type="button" class="${claseCapBtn}" onclick="seleccionarCapitan(${j.id})" title="${tituloCap}">C</button>
+            <input type="checkbox" class="check-alinear" value="${j.id}" ${checked} onclick="actualizarContador(this)">
+        </div>`;
     } else if (tipo === 'fichar') {
         if (j.miPuja && j.miPuja > 0) {
             contenido = `
@@ -654,7 +677,7 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
                 </div>`;
         } else {
             contenido = `
-                <button class="btn-card btn-pujar" onclick="abrirModalPuja(${j.id}, '${j.nombre}', ${j.valor}, 0)">🔨 Pujar (${precio})</button>`;
+                <button class="btn-card btn-pujar" onclick="abrirModalPuja(${j.id}, '${j.nombre}', ${j.valor}, 0)">Pujar (${precio})</button>`;
         }
     } else if (tipo === 'robar') {
         let btnRobar = `<button class="btn-card btn-robar" onclick="robar(${j.id}, ${j.clausula})">Fichar: ${clausula}</button>`;
@@ -712,12 +735,19 @@ function crearCarta(j, tipo, alineado = false) { //Tipo es para qué pestaña va
         contenidoInferior = contenido;
     }
 
+    let overlayCapitan = '';
+    if (tipo === 'alinear') {
+        overlayCapitan = `<div class="capitan-chip ${esCapitan ? '' : 'oculto'}">👑 ×2 PTS</div>`;
+    } else if (tipo === 'robar' && esCapitan) {
+        overlayCapitan = `<div class="capitan-armband-rival" title="Capitán del rival (×2)">C</div><div class="capitan-chip">👑 CAP ×2</div>`;
+    }
+
     //HTML de la carta ya montada
     return `<div class="card ${extraClass}" id="card-${j.id}">
         <div class="puntos-triangle ${colorTriangulo}"></div>
         <div class="puntos-val">${j.puntosAcumulados}</div>
         ${contenidoSuperior}
-        <div class="card-img-container" ${accionDetalle}><img src="${img}" class="card-img">${badgePujas}${overlay}</div>
+        <div class="card-img-container" ${accionDetalle}><img src="${img}" class="card-img">${badgePujas}${overlay}${overlayCapitan}</div>
         <div class="card-body">
             <div ${accionDetalle}>
                 <div class="card-name">${j.nombre}</div>
@@ -734,35 +764,22 @@ function pintarPlantilla(jugadores) {
 }
 
 function pintarAlineacion(jugadores, idsAlineados) {
-    const misJugadores = jugadores.filter(j => j.propietario && j.propietario.id == usuarioId); //Los del usuario
+    const misJugadores = jugadores.filter(j => j.propietario && j.propietario.id == usuarioId);
 
+    // Orden: primero el capitán, luego los alineados y por último el banquillo
     misJugadores.sort((a, b) => {
-        let aAlineado = 0;
-
-        if (idsAlineados.has(a.id)) {
-            aAlineado = 1;
-        }
-
-        let bAlineado = 0;
-
-        if (idsAlineados.has(b.id)) {
-            bAlineado = 1;
-        }
-
-        return bAlineado - aAlineado; //Para que los alineados salgan más arriba que los que no lo están
+        const pesoA = (a.id === capitanSeleccionadoId) ? 2 : (idsAlineados.has(a.id) ? 1 : 0);
+        const pesoB = (b.id === capitanSeleccionadoId) ? 2 : (idsAlineados.has(b.id) ? 1 : 0);
+        return pesoB - pesoA;
     });
 
     document.getElementById('grid-alineacion').innerHTML = misJugadores.map(j => {
-        let estaAlineado = false;
-
-        if (idsAlineados.has(j.id)) {
-            estaAlineado = true;
-        }
-
-        return crearCarta(j, 'alinear', estaAlineado);
+        const estaAlineado = idsAlineados.has(j.id);
+        const esCap = estaAlineado && j.id === capitanSeleccionadoId;
+        return crearCarta(j, 'alinear', estaAlineado, esCap);
     }).join('') || '<p>Sin jugadores.</p>';
 
-    actualizarContador(); //Para que actualice cuántos jugadores están aineados
+    actualizarContador();
 }
 
 function pintarMercado(jugadores) {
@@ -770,31 +787,184 @@ function pintarMercado(jugadores) {
 }
 
 function pintarRivales(usuarios) {
-    document.getElementById('lista-rivales').innerHTML = usuarios.filter(u => u.id != usuarioId).map(u => `<div style="background:white; padding:15px; border-radius:8px; cursor:pointer; font-weight:bold; display:flex; justify-content:space-between;" onclick="espiar(${u.id}, '${u.nombre}')"><span>⚽ ${u.nombre}</span> <span>🔍</span></div>`).join('');
+    document.getElementById('lista-rivales').innerHTML = usuarios
+        .filter(u => u.id != usuarioId)
+        .map(u => {
+            const capInfo = capitanesJornada[String(u.id)];
+            const pillCap = (capInfo && capInfo.capitanNombre)
+                ? `<span class="rival-cap-pill">👑 ${capInfo.capitanNombre}</span>`
+                : '';
+            return `<div style="background:white; padding:15px; border-radius:8px; cursor:pointer; font-weight:bold; display:flex; justify-content:space-between; align-items:center;" onclick="espiar(${u.id}, '${u.nombre}')">
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;"><span>⚽ ${u.nombre}</span>${pillCap}</div>
+                <span>🔍</span>
+            </div>`;
+        }).join('');
 }
 
 function espiar(id, nombre) {
-    document.querySelectorAll('.seccion').forEach(s => s.classList.add('oculto')); //Oculta todas las pestañas para hacer un cambio de vista
+    document.querySelectorAll('.seccion').forEach(s => s.classList.add('oculto'));
     const seccionEspia = document.getElementById('sec-detalle-rival');
     seccionEspia.classList.remove('oculto');
 
+    const capInfo = capitanesJornada[String(id)];
+    const capIdRival = capInfo ? capInfo.capitanId : null;
+
+    const bannerCap = document.getElementById('info-capitan-rival');
+    if (bannerCap) {
+        if (capInfo && capInfo.capitanNombre) {
+            bannerCap.innerHTML = `👑 Capitán actual: <strong>${capInfo.capitanNombre}</strong> (puntúa ×2)`;
+            bannerCap.classList.remove('oculto');
+        } else {
+            bannerCap.classList.add('oculto');
+        }
+    }
+
     document.getElementById('titulo-espia').innerText = "Equipo de " + nombre;
-    document.getElementById('grid-rival').innerHTML = window.todosLosJugadores.filter(j => j.propietario && j.propietario.id == id).map(j => crearCarta(j, 'robar')).join('') || '<p>Sin jugadores.</p>';
+    document.getElementById('grid-rival').innerHTML = window.todosLosJugadores
+        .filter(j => j.propietario && j.propietario.id == id)
+        .map(j => crearCarta(j, 'robar', false, j.id === capIdRival))
+        .join('') || '<p>Sin jugadores.</p>';
 }
 
 function actualizarContador(checkbox) {
-
-    if(checkbox) {
-        const card = document.getElementById('card-' + checkbox.value);
-
-        if(checkbox.checked) {
-            card.classList.add('alineado');
-        } else {
-            card.classList.remove('alineado');
+    if (checkbox) {
+        const idJug = parseInt(checkbox.value, 10);
+        const card = document.querySelector(`#grid-alineacion #card-${idJug}`);
+        if (card) {
+            if (checkbox.checked) {
+                card.classList.add('alineado');
+            } else {
+                card.classList.remove('alineado');
+                if (capitanSeleccionadoId === idJug) {
+                    capitanSeleccionadoId = null;
+                }
+            }
         }
     }
-    //Buscamos cuántos checkboxes de esa clase están marcados
-    document.getElementById('contador-alineados').innerText = document.querySelectorAll('.check-alinear:checked').length;
+
+    const total = document.querySelectorAll('#grid-alineacion .check-alinear:checked').length;
+    document.getElementById('contador-alineados').innerText = total;
+    refrescarUICapitan();
+}
+
+function seleccionarCapitan(idJugador) {
+    const idNum = parseInt(idJugador, 10);
+    const checkbox = document.querySelector(`#grid-alineacion .check-alinear[value="${idNum}"]`);
+    if (!checkbox) return;
+
+    // Si pulsan la C en un jugador no alineado, lo mete en el 7 automáticamente si hay hueco
+    if (!checkbox.checked) {
+        const yaAlineados = document.querySelectorAll('#grid-alineacion .check-alinear:checked').length;
+        if (yaAlineados >= 7) {
+            mostrarModal("Alineación completa", "Ya tienes 7 jugadores alineados. Desmarca uno primero para poner a este de capitán.", 'confirm', () => {});
+            return;
+        }
+        checkbox.checked = true;
+        const card = document.querySelector(`#grid-alineacion #card-${idNum}`);
+        if (card) card.classList.add('alineado');
+        document.getElementById('contador-alineados').innerText = yaAlineados + 1;
+    }
+
+    capitanSeleccionadoId = (capitanSeleccionadoId === idNum) ? null : idNum;
+    refrescarUICapitan();
+}
+
+function refrescarUICapitan() {
+    document.querySelectorAll('#grid-alineacion .card').forEach(card => {
+        const idCard = parseInt(card.id.replace('card-', ''), 10);
+        const checkbox = card.querySelector('.check-alinear');
+        const btnCap = card.querySelector('.btn-capitan');
+        const chipCap = card.querySelector('.capitan-chip');
+        const estaAlineado = checkbox && checkbox.checked;
+        const esCap = (capitanSeleccionadoId !== null && idCard === capitanSeleccionadoId && estaAlineado);
+
+        card.classList.toggle('es-capitan', esCap);
+
+        if (btnCap) {
+            btnCap.classList.toggle('activo', esCap);
+            btnCap.classList.toggle('deshabilitado', !estaAlineado);
+            btnCap.title = esCap ? 'Quitar capitanía' : 'Hacer capitán (×2)';
+        }
+        if (chipCap) {
+            chipCap.classList.toggle('oculto', !esCap);
+        }
+    });
+
+    actualizarBadgeCapitanHeader();
+}
+
+function actualizarBadgeCapitanHeader() {
+    const badge = document.getElementById('badge-capitan-alineacion');
+    if (!badge) return;
+
+    if (capitanSeleccionadoId !== null) {
+        const jug = (window.todosLosJugadores || []).find(j => j.id === capitanSeleccionadoId);
+        const nombreCap = jug ? jug.nombre : 'Elegido';
+        badge.textContent = `👑 Cap: ${nombreCap} (×2)`;
+        badge.classList.remove('sin-capitan');
+    } else {
+        badge.textContent = '👑 Sin capitán';
+        badge.classList.add('sin-capitan');
+    }
+}
+
+function guardarAlineacion() {
+    const ids = Array.from(document.querySelectorAll('#grid-alineacion .check-alinear:checked'))
+        .map(cb => parseInt(cb.value, 10));
+
+    if (ids.length > 7) {
+        mostrarModal("Alineación", "Máximo 7 jugadores.", 'confirm', () => {});
+        return;
+    }
+
+    if (capitanSeleccionadoId !== null && !ids.includes(capitanSeleccionadoId)) {
+        capitanSeleccionadoId = null;
+        refrescarUICapitan();
+    }
+
+    if (ids.length > 0 && capitanSeleccionadoId === null) {
+        mostrarModal(
+            "⚠️ ¿Guardar sin capitán?",
+            "No has elegido capitán en tu alineación.\n\nRecuerda que el capitán puntúa el DOBLE (×2), tanto en positivo como en negativo.\n\n¿Seguro que quieres guardar sin capitán?",
+            'confirm',
+            () => ejecutarGuardadoAlineacion(ids, null)
+        );
+    } else {
+        ejecutarGuardadoAlineacion(ids, capitanSeleccionadoId);
+    }
+}
+
+function ejecutarGuardadoAlineacion(ids, capId) {
+    const btn = document.querySelector('.btn-action-big');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = "GUARDANDO...";
+    }
+
+    fetch(`/alinear/${usuarioId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idsJugadores: ids, capitanId: capId })
+    })
+    .then(r => r.text())
+    .then(msg => {
+        let titulo = "✅ Éxito";
+        if (msg.includes("❌") || msg.includes("⛔")) {
+            titulo = "Info";
+        }
+        mostrarModal(titulo, msg, 'confirm', () => {
+            cargarTodo();
+        });
+    })
+    .catch(() => {
+        mostrarModal("Error", "No se pudo guardar la alineación.", 'confirm', () => {});
+    })
+    .finally(() => {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = "💾 GUARDAR ALINEACIÓN";
+        }
+    });
 }
 
 function actualizarResumenPujas() {
@@ -1010,7 +1180,7 @@ function hacerOferta(idJugador, nombreJugador) {
 }
 
 function cargarOfertas() {
-    fetch(`/ofertas/mis-ofertas/${usuarioId}`).then(r=>r.json()).then(data => { //Petición para obtener ofertas recibidas y enviadas
+    fetch(`/ofertas/mis-ofertas/${usuarioId}`).then(r=>r.json()).then(data => {
 
         const divRecibidas = document.getElementById('lista-ofertas-recibidas');
         const divEnviadas = document.getElementById('lista-ofertas-enviadas');
@@ -1085,48 +1255,9 @@ function editarUsuario(id, nombreActual) {
     mostrarModal("Cambiar Nombre", "Introduce el nuevo nombre para " + nombreActual + ":", 'input', (nuevoNombre) => {
         if (nuevoNombre && nuevoNombre.trim() !== "") {
             post(`/admin/editar-usuario/${id}`, { nombre: nuevoNombre.trim() });
-            setTimeout(cargarUsuariosAdmin, 1000); //Esperar 1 segundo para recargar la lista de usuarios
+            setTimeout(cargarUsuariosAdmin, 1000);
         }
     });
-}
-
-function guardarAlineacion() {
-    const btn = document.querySelector('.btn-action-big');
-    const ids = Array.from(document.querySelectorAll('.check-alinear:checked')).map(cb => parseInt(cb.value));
-
-    if (ids.length > 7) {
-        mostrarModal("Alineación", "Máximo 7 jugadores.", 'confirm', () => {});
-    } else {
-        if (btn) {
-            btn.disabled = true;
-            btn.innerText = "GUARDANDO...";
-        }
-
-        fetch(`/alinear/${usuarioId}`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(ids)
-        })
-        .then(r => r.text())
-        .then(msg => {
-            let titulo = "✅ Éxito";
-            if (msg.includes("❌") || msg.includes("⛔")) {
-                titulo = "Info";
-            }
-            mostrarModal(titulo, msg, 'confirm', () => {
-                cargarTodo();
-            });
-        })
-        .catch(err => {
-            mostrarModal("Error", "No se pudo guardar la alineación.", 'confirm', () => {});
-        })
-        .finally(() => {
-            if (btn) {
-                btn.disabled = false;
-                btn.innerText = "💾 GUARDAR ALINEACIÓN";
-            }
-        });
-    }
 }
 
 function post(url, data, coste = 0) {
@@ -1410,7 +1541,7 @@ function modificarPuntosManager() {
 function pintarSelectsAdminJugadores() {
     fetch('/jugadores').then(r => r.json()).then(jugadores => {
         const selectEstado = document.getElementById('admin-jugador-estado');
-        const selectFoto = document.getElementById('admin-jugador-foto'); // El nuevo select
+        const selectFoto = document.getElementById('admin-jugador-foto');
 
         const posiciones = ['PORTERO', 'DEFENSA', 'MEDIO', 'DELANTERO'];
         let htmlEstado = '';
@@ -1441,7 +1572,7 @@ function pintarSelectsAdminJugadores() {
                     }
 
                     htmlEstado += `<option value="${j.id}">${j.nombre} (${icon} ${estadoActual})</option>`;
-                    htmlFoto += `<option value="${j.id}">${j.nombre}</option>`; // Sin iconos para la foto
+                    htmlFoto += `<option value="${j.id}">${j.nombre}</option>`;
                 });
 
                 htmlEstado += `</optgroup>`;
