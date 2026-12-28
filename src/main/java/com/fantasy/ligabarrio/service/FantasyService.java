@@ -2,46 +2,66 @@ package com.fantasy.ligabarrio.service;
 
 import com.fantasy.ligabarrio.model.Jornada;
 import com.fantasy.ligabarrio.model.Jugador;
+import com.fantasy.ligabarrio.model.MercadoDiario;
 import com.fantasy.ligabarrio.model.Oferta;
 import com.fantasy.ligabarrio.repository.JornadaRepository;
+import com.fantasy.ligabarrio.repository.MercadoDiarioRepository;
 import com.fantasy.ligabarrio.repository.OfertaRepository;
-import org.springframework.stereotype.Service;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.List;
-import java.util.Locale;
-import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 
 @Service
 public class FantasyService {
 
+    private static final Long ID_MERCADO = 1L;
+    private static final int TAMANO_MERCADO = 14;
+
     private final JornadaRepository jornadaRepository;
     private final OfertaRepository ofertaRepository;
-    private long desplazamiento = 0; //Para la semilla de generación de mercado
+    private final MercadoDiarioRepository mercadoDiarioRepository;
     private boolean mantenimientoActivo = false;
 
-    public boolean isMantenimientoActivo() { return mantenimientoActivo; }
+    public boolean isMantenimientoActivo() {
+        return mantenimientoActivo;
+    }
 
     public void setMantenimientoActivo(boolean mantenimientoActivo) {
         this.mantenimientoActivo = mantenimientoActivo;
     }
 
-    public FantasyService(JornadaRepository jornadaRepository, OfertaRepository ofertaRepository) {
+    public FantasyService(JornadaRepository jornadaRepository,
+                          OfertaRepository ofertaRepository,
+                          MercadoDiarioRepository mercadoDiarioRepository) {
         this.jornadaRepository = jornadaRepository;
         this.ofertaRepository = ofertaRepository;
+        this.mercadoDiarioRepository = mercadoDiarioRepository;
     }
 
-    public long getDesplazamiento() { return desplazamiento; }
+    public long getDesplazamiento() {
+        return obtenerEstadoMercado().getDesplazamiento();
+    }
 
-    public void incrementarDesplazamiento() {
-        this.desplazamiento++;
+    public synchronized void incrementarDesplazamiento() {
+        MercadoDiario estado = obtenerEstadoMercado();
+        estado.setDesplazamiento(estado.getDesplazamiento() + 1);
+        estado.setFecha(null);
+        estado.setIdsJugadores("");
+        mercadoDiarioRepository.save(estado);
     }
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Europe/Madrid")
@@ -64,7 +84,7 @@ public class FantasyService {
             jornadaResultado = jornadaRepository.save(j1);
         } else {
             jornadas.sort(Comparator.comparing(Jornada::getNumero));
-             Jornada activa = jornadas.get(jornadas.size() - 1);
+            Jornada activa = jornadas.get(jornadas.size() - 1);
 
             if (activa.getNumero() <= 0) {
                 activa.setNumero(1);
@@ -98,9 +118,9 @@ public class FantasyService {
 
     public int getPesoPosicion(String pos) {
         if (pos == null) {
-            return 5; //Un peso mayor para después el orden
+            return 5;
         }
-        switch(pos.toUpperCase()) {
+        switch (pos.toUpperCase()) {
             case "PORTERO":
                 return 1;
             case "DEFENSA":
@@ -109,7 +129,8 @@ public class FantasyService {
                 return 3;
             case "DELANTERO":
                 return 4;
-            default: return 5;
+            default:
+                return 5;
         }
     }
 
@@ -126,34 +147,53 @@ public class FantasyService {
 
     public void cancelarOfertasPendientes(Jugador j) {
         List<Oferta> pendientes = ofertaRepository.findByJugador(j);
-        for(Oferta o : pendientes) {
-            if(o.getEstado().equals("PENDIENTE")) {
+        for (Oferta o : pendientes) {
+            if (o.getEstado().equals("PENDIENTE")) {
                 o.setEstado("CANCELADA");
                 ofertaRepository.save(o);
             }
         }
     }
 
-    public List<Jugador> getJugadoresMercadoHoy(List<Jugador> todos) {
-        List<Jugador> resultado = new ArrayList<>();
+    public synchronized List<Jugador> getJugadoresMercadoHoy(List<Jugador> todos) {
         LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
-        long seed = hoy.toEpochDay() + desplazamiento;
+        MercadoDiario estado = obtenerEstadoMercado();
+
+        if (estado.getFecha() == null || !estado.getFecha().isEqual(hoy)) {
+            regenerarSnapshotMercado(estado, todos, hoy);
+        }
+
+        Map<Long, Jugador> mapaJugadores = new HashMap<>();
+        for (Jugador j : todos) {
+            mapaJugadores.put(j.getId(), j);
+        }
+
+        List<Jugador> resultado = new ArrayList<>();
+        String idsGuardados = estado.getIdsJugadores();
+
+        if (idsGuardados != null && !idsGuardados.trim().isEmpty()) {
+            String[] partes = idsGuardados.split(",");
+            for (String parte : partes) {
+                String limpio = parte.trim();
+                if (!limpio.isEmpty()) {
+                    Long id = Long.valueOf(limpio);
+                    Jugador j = mapaJugadores.get(id);
+                    if (j != null && j.getPropietario() == null) {
+                        resultado.add(j);
+                    }
+                }
+            }
+        }
+
+        return resultado;
+    }
+
+    private void regenerarSnapshotMercado(MercadoDiario estado, List<Jugador> todos, LocalDate hoy) {
+        long seed = hoy.toEpochDay() + estado.getDesplazamiento();
         List<Jugador> candidatosHoy = new ArrayList<>();
 
         for (Jugador j : todos) {
-            boolean esCandidato = false;
-
-            if (j.getPropietario() == null) {
-                if (j.getFechaVenta() == null || !j.getFechaVenta().isEqual(hoy)) {
-                    esCandidato = true;
-                }
-            } else {
-                if (j.getFechaFichaje() != null && j.getFechaFichaje().isEqual(hoy)) {
-                    esCandidato = true;
-                }
-            }
-
-            if (esCandidato) {
+            if (j.getPropietario() == null && (j.getFechaVenta() == null || !j.getFechaVenta().isEqual(hoy))) {
                 candidatosHoy.add(j);
             }
         }
@@ -161,13 +201,26 @@ public class FantasyService {
         candidatosHoy.sort(Comparator.comparing(Jugador::getId));
         Collections.shuffle(candidatosHoy, new Random(seed));
 
-        for (int i = 0; i < candidatosHoy.size() && i < 14; i++) {
-            Jugador j = candidatosHoy.get(i);
-            if (j.getPropietario() == null) {
-                resultado.add(j);
+        StringBuilder ids = new StringBuilder();
+        int limite = Math.min(candidatosHoy.size(), TAMANO_MERCADO);
+        for (int i = 0; i < limite; i++) {
+            if (i > 0) {
+                ids.append(",");
             }
+            ids.append(candidatosHoy.get(i).getId());
         }
 
-        return resultado;
+        estado.setFecha(hoy);
+        estado.setIdsJugadores(ids.toString());
+        mercadoDiarioRepository.save(estado);
+    }
+
+    private MercadoDiario obtenerEstadoMercado() {
+        Optional<MercadoDiario> opt = mercadoDiarioRepository.findById(ID_MERCADO);
+        if (opt.isPresent()) {
+            return opt.get();
+        }
+        MercadoDiario nuevo = new MercadoDiario(ID_MERCADO, null, 0L, "");
+        return mercadoDiarioRepository.save(nuevo);
     }
 }

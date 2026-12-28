@@ -180,6 +180,10 @@ window.onload = function() {
     iniciarContadorMercado();
     iniciarRelojesBlindaje();
     pingOnline();
+
+    if (usuarioId && typeof inicializarPushUI === "function") {
+        inicializarPushUI(parseInt(usuarioId, 10));
+    }
 };
 
 function iniciarContadorMercado() {
@@ -1544,7 +1548,11 @@ function actualizarAvatarManager() {
     });
 }
 
-function verFichaManager(nombre, urlImagen, puesto) {
+const CLOUDINARY_CLOUD_NAME = 'w1zhmtmj';
+const CLOUDINARY_UPLOAD_PRESET = 'avatars_fantasy';
+let subiendoAvatar = false;
+
+function verFichaManager(nombre, urlImagen, puesto, esMio = false) {
     let imagen = urlImagen;
 
     if (!urlImagen || urlImagen === "null" || urlImagen === "undefined") {
@@ -1554,6 +1562,34 @@ function verFichaManager(nombre, urlImagen, puesto) {
     document.getElementById('modal-perfil-imagen').src = imagen;
     document.getElementById('modal-perfil-nombre').innerText = nombre;
     document.getElementById('modal-perfil-puesto').innerText = puesto + "º";
+
+    const bloqueAvatar = document.getElementById('bloque-cambiar-avatar');
+    const estadoAvatar = document.getElementById('estado-subida-avatar');
+    const inputAvatar = document.getElementById('input-subir-avatar');
+    const btnAvatar = document.getElementById('btn-cambiar-avatar');
+
+    if (bloqueAvatar) {
+        if (esMio) {
+            bloqueAvatar.classList.remove('oculto');
+        } else {
+            bloqueAvatar.classList.add('oculto');
+        }
+    }
+
+    if (estadoAvatar && !subiendoAvatar) {
+        estadoAvatar.textContent = '';
+        estadoAvatar.className = 'estado-subida-avatar oculto';
+    }
+
+    if (inputAvatar && !subiendoAvatar) {
+        inputAvatar.value = '';
+    }
+
+    if (btnAvatar && !subiendoAvatar) {
+        btnAvatar.disabled = false;
+        btnAvatar.textContent = '📷 Cambiar foto';
+    }
+
     document.getElementById('modal-perfil-wrapper').classList.remove('oculto');
 }
 
@@ -1567,9 +1603,196 @@ function verMiFichaPerfil() {
         nombreFinal = nombre;
     }
 
-    verFichaManager(nombreFinal, imagen, puestoNum);
+    verFichaManager(nombreFinal, imagen, puestoNum, true);
 }
 
 function cerrarModalPerfil() {
     document.getElementById('modal-perfil-wrapper').classList.add('oculto');
+}
+
+function mostrarEstadoAvatar(texto, tipo) {
+    const estado = document.getElementById('estado-subida-avatar');
+    if (estado) {
+        estado.textContent = texto;
+        estado.className = 'estado-subida-avatar';
+
+        if (tipo === 'ok') {
+            estado.classList.add('avatar-ok');
+        } else if (tipo === 'error') {
+            estado.classList.add('avatar-error');
+        } else {
+            estado.classList.add('avatar-info');
+        }
+    }
+}
+
+function comprimirImagenAvatar(archivo) {
+    return new Promise(function(resolve, reject) {
+        const lector = new FileReader();
+
+        lector.onload = function(evento) {
+            const img = new Image();
+
+            img.onload = function() {
+                // Reducimos el lado mayor a 800 px sin recortar, para que Cloudinary detecte bien la cara
+                const maxLado = 800;
+                let ancho = img.width;
+                let alto = img.height;
+
+                if (ancho > maxLado || alto > maxLado) {
+                    if (ancho >= alto) {
+                        alto = Math.round((alto * maxLado) / ancho);
+                        ancho = maxLado;
+                    } else {
+                        ancho = Math.round((ancho * maxLado) / alto);
+                        alto = maxLado;
+                    }
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = ancho;
+                canvas.height = alto;
+                const ctx = canvas.getContext('2d');
+
+                if (!ctx) {
+                    reject(new Error('No se pudo procesar la imagen.'));
+                    return;
+                }
+
+                // Fondo blanco para que los PNG con transparencia no queden negros al pasar a JPEG
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, ancho, alto);
+                ctx.drawImage(img, 0, 0, ancho, alto);
+
+                canvas.toBlob(function(blob) {
+                    if (blob) {
+                        resolve({ archivo: blob, nombre: 'avatar.jpg' });
+                    } else {
+                        reject(new Error('No se pudo comprimir la imagen.'));
+                    }
+                }, 'image/jpeg', 0.85);
+            };
+
+            img.onerror = function() {
+                reject(new Error('Formato no soportado por el navegador.'));
+            };
+
+            img.src = evento.target.result;
+        };
+
+        lector.onerror = function() {
+            reject(new Error('Error leyendo el archivo.'));
+        };
+
+        lector.readAsDataURL(archivo);
+    });
+}
+
+function subirMiAvatar(input) {
+    if (!input.files || input.files.length === 0 || subiendoAvatar) {
+        return;
+    }
+
+    const archivo = input.files[0];
+    const btnAvatar = document.getElementById('btn-cambiar-avatar');
+
+    if (archivo.type && !archivo.type.startsWith('image/')) {
+        mostrarEstadoAvatar('❌ Selecciona un archivo de imagen válido.', 'error');
+        input.value = '';
+        return;
+    }
+
+    subiendoAvatar = true;
+    if (btnAvatar) {
+        btnAvatar.disabled = true;
+        btnAvatar.textContent = '⏳ Subiendo...';
+    }
+    mostrarEstadoAvatar('Optimizando y subiendo foto...', 'info');
+
+    comprimirImagenAvatar(archivo)
+        .catch(function() {
+            // Respaldo por si el navegador no sabe dibujar el formato en canvas (p. ej. HEIC en PC)
+            if (archivo.size <= 10 * 1024 * 1024) {
+                return { archivo: archivo, nombre: archivo.name };
+            }
+            throw new Error('La imagen supera los 10 MB y no se pudo reducir.');
+        })
+        .then(function(resultadoImagen) {
+            const formData = new FormData();
+            let nombreEnvio = 'avatar.jpg';
+            if (resultadoImagen.nombre) {
+                nombreEnvio = resultadoImagen.nombre;
+            }
+            formData.append('file', resultadoImagen.archivo, nombreEnvio);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+            const urlCloudinary = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
+            return fetch(urlCloudinary, {
+                method: 'POST',
+                body: formData
+            });
+        })
+        .then(function(r) {
+            return r.json().then(function(data) {
+                if (!r.ok) {
+                    let detalle = 'Error al subir la imagen a Cloudinary.';
+                    if (data && data.error && data.error.message) {
+                        detalle = data.error.message;
+                    }
+                    throw new Error(detalle);
+                }
+                return data;
+            });
+        })
+        .then(function(data) {
+            if (!data || !data.secure_url) {
+                throw new Error('Cloudinary no devolvió la URL de la foto.');
+            }
+
+            const urlFinal = data.secure_url;
+            return fetch(`/usuarios/${usuarioId}/avatar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ urlImagen: urlFinal })
+            }).then(function(resBackend) {
+                return resBackend.text().then(function(msg) {
+                    if (!resBackend.ok || msg.includes('❌')) {
+                        throw new Error(msg || 'No se pudo guardar la foto en el servidor.');
+                    }
+                    return { url: urlFinal, msg: msg };
+                });
+            });
+        })
+        .then(function(res) {
+            sessionStorage.setItem("urlImagen", res.url);
+
+            const imgModal = document.getElementById('modal-perfil-imagen');
+            if (imgModal) {
+                imgModal.src = res.url;
+            }
+
+            const imgHeader = document.getElementById('dashboard-avatar');
+            if (imgHeader) {
+                imgHeader.src = res.url;
+            }
+
+            mostrarEstadoAvatar(res.msg, 'ok');
+            cargarTodo();
+        })
+        .catch(function(err) {
+            console.error("Error subiendo avatar:", err);
+            let textoError = 'No se pudo actualizar la foto.';
+            if (err && err.message) {
+                textoError = err.message;
+            }
+            mostrarEstadoAvatar(textoError, 'error');
+        })
+        .finally(function() {
+            subiendoAvatar = false;
+            if (btnAvatar) {
+                btnAvatar.disabled = false;
+                btnAvatar.textContent = '📷 Cambiar foto';
+            }
+            input.value = '';
+        });
 }

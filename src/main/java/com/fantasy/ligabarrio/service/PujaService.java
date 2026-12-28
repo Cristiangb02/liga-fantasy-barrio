@@ -30,28 +30,35 @@ public class PujaService {
     private final NoticiaRepository noticiaRepository;
     private final FantasyService fantasyService;
     private final TransactionTemplate transactionTemplate;
+    private final NotificacionPushService pushService;
 
     public PujaService(PujaRepository pujaRepository, JugadorRepository jugadorRepository,
                        UsuarioRepository usuarioRepository, NoticiaRepository noticiaRepository,
-                       FantasyService fantasyService, TransactionTemplate transactionTemplate) {
+                       FantasyService fantasyService, TransactionTemplate transactionTemplate,
+                       NotificacionPushService pushService) {
         this.pujaRepository = pujaRepository;
         this.jugadorRepository = jugadorRepository;
         this.usuarioRepository = usuarioRepository;
         this.noticiaRepository = noticiaRepository;
         this.fantasyService = fantasyService;
         this.transactionTemplate = transactionTemplate;
+        this.pushService = pushService;
     }
 
     @Scheduled(cron = "0 0 0 * * *", zone = "Europe/Madrid")
     public synchronized void resolverPujasMedianoche() {
-        transactionTemplate.executeWithoutResult(status -> procesarPujas(false));
+        List<Runnable> notificaciones = new ArrayList<>();
+        transactionTemplate.executeWithoutResult(status -> procesarPujas(false, notificaciones));
+        notificaciones.forEach(Runnable::run);
     }
 
     public synchronized void resolverPujasAtrasadas() {
-        transactionTemplate.executeWithoutResult(status -> procesarPujas(true));
+        List<Runnable> notificaciones = new ArrayList<>();
+        transactionTemplate.executeWithoutResult(status -> procesarPujas(true, notificaciones));
+        notificaciones.forEach(Runnable::run);
     }
 
-    private void procesarPujas(boolean soloDiasAnteriores) {
+    private void procesarPujas(boolean soloDiasAnteriores, List<Runnable> notificaciones) {
         List<Puja> todas = pujaRepository.findAll();
 
         if (!todas.isEmpty()) {
@@ -107,9 +114,31 @@ public class PujaService {
 
                     fantasyService.cancelarOfertasPendientes(jugador);
 
+                    String dineroFmt = fantasyService.formatearDinero(ganadora.getCantidad());
                     String msjNoticia = "MERCADO: " + ganador.getNombre() + " ha ganado la puja por "
-                            + jugador.getNombre() + " (" + fantasyService.formatearDinero(ganadora.getCantidad()) + ")";
+                            + jugador.getNombre() + " (" + dineroFmt + ")";
                     noticiaRepository.save(new Noticia(msjNoticia));
+
+                    // Preparamos avisos (solo IDs y textos) para lanzarlos al salir de la transacción
+                    Long ganadorId = ganador.getId();
+                    String nombreJugador = jugador.getNombre();
+                    String nombreGanador = ganador.getNombre();
+                    String avisoSaldo = "";
+                    if (ganador.getPresupuesto() < 0) {
+                        avisoSaldo = " ⚠️ Quedas en negativo (" + fantasyService.formatearDinero(ganador.getPresupuesto()) + ").";
+                    }
+
+                    String cuerpoGanador = "Has ganado la puja por " + nombreJugador + " (" + dineroFmt + ")." + avisoSaldo;
+                    notificaciones.add(() -> pushService.enviarAUsuario(ganadorId, "¡Fichaje conseguido!", cuerpoGanador));
+
+                    for (int i = 1; i < lista.size(); i++) {
+                        Usuario perdedor = lista.get(i).getUsuario();
+                        if (!perdedor.getId().equals(ganadorId)) {
+                            Long perdedorId = perdedor.getId();
+                            String cuerpoPerdedor = nombreGanador + " se ha llevado a " + nombreJugador + " (" + dineroFmt + ").";
+                            notificaciones.add(() -> pushService.enviarAUsuario(perdedorId, "Puja perdida", cuerpoPerdedor));
+                        }
+                    }
                 }
 
                 // Tanto si hubo ganador como si el jugador ya tenía dueño, se eliminan las pujas sin reembolso

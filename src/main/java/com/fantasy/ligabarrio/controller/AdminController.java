@@ -4,10 +4,11 @@ import com.fantasy.ligabarrio.model.*;
 import com.fantasy.ligabarrio.repository.*;
 import com.fantasy.ligabarrio.service.CalculadoraPuntosService;
 import com.fantasy.ligabarrio.service.FantasyService;
+import com.fantasy.ligabarrio.service.NotificacionPushService;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.*;
 import java.util.stream.Collectors;
-
 
 @RestController
 @CrossOrigin(origins = "*")
@@ -25,10 +26,12 @@ public class AdminController {
     private final CalculadoraPuntosService calculadora;
     private final FantasyService fS;
     private final PujaRepository puR;
+    private final NotificacionPushService pushService;
 
     public AdminController(EquipoRepository er, JugadorRepository jR, UsuarioRepository uR, JornadaRepository joR,
                            ActuacionRepository aR, NoticiaRepository nR, OfertaRepository oR,
-                           TemporadaRepository tR, CalculadoraPuntosService calculadora, FantasyService fS, PujaRepository puR) {
+                           TemporadaRepository tR, CalculadoraPuntosService calculadora, FantasyService fS,
+                           PujaRepository puR, NotificacionPushService pushService) {
         this.er = er;
         this.jR = jR;
         this.uR = uR;
@@ -40,9 +43,10 @@ public class AdminController {
         this.calculadora = calculadora;
         this.fS = fS;
         this.puR = puR;
+        this.pushService = pushService;
     }
 
-    //GET-MAPPPING
+    // GET-MAPPING
     @GetMapping("/estado-bloqueo")
     public boolean getEstadoBloqueo() {
         boolean resultado = fS.getJornadaActiva().isBloqueada();
@@ -79,7 +83,7 @@ public class AdminController {
             resultado.add(a.getJugador());
         }
 
-        //Ordenamos
+        // Ordenamos
         resultado.sort((j1, j2) -> {
             int p1 = fS.getPesoPosicion(j1.getPosicion());
             int p2 = fS.getPesoPosicion(j2.getPosicion());
@@ -141,7 +145,7 @@ public class AdminController {
                 }
             }
 
-            //Agrupamos por ID de jugador
+            // Agrupamos por ID de jugador
             Map<Long, List<Actuacion>> porJugador = new HashMap<>();
             for (Actuacion a : todas) {
                 Long idJugador = a.getJugador().getId();
@@ -190,7 +194,7 @@ public class AdminController {
         return resultado;
     }
 
-    //POST-MAPPING
+    // POST-MAPPING
     @PostMapping("/registrar")
     public String registrarActa(@RequestBody Map<String, Object> datos) {
         String resultado;
@@ -255,6 +259,13 @@ public class AdminController {
             resultado = "Bloqueo ACTIVADO 🔒";
         }
         joR.save(actual);
+
+        if (actual.isBloqueada()) {
+            pushService.enviarATodos("🔒 Mercado bloqueado", "La jornada está bloqueada. No se permiten cambios ni pujas.");
+        } else {
+            pushService.enviarATodos("🔓 ¡Mercado abierto!", "El bloqueo ha terminado. Ya puedes fichar y alinear.");
+        }
+
         return resultado;
     }
 
@@ -296,6 +307,12 @@ public class AdminController {
         joR.save(nueva);
 
         nR.save(new Noticia("🏁 JORNADA " + actual.getNumero() + " FINALIZADA con éxito."));
+
+        pushService.enviarATodos(
+                "🏁 Jornada " + actual.getNumero() + " finalizada",
+                "¡Ya están los resultados! Entra para ver tus puntos y la clasificación."
+        );
+
         resultado = "✅ Jornada terminada.";
         return resultado;
     }
@@ -309,6 +326,12 @@ public class AdminController {
         u.setActivo(true);
         uR.save(u);
         nR.save(new Noticia("👋 BIENVENIDA: " + u.getNombre() + " ha entrado a la liga."));
+
+        pushService.enviarATodos(
+                "👋 Nuevo mánager en la liga",
+                u.getNombre() + " ha entrado a la liga."
+        );
+
         resultado = "✅ Usuario aprobado.";
 
         return resultado;
@@ -360,12 +383,26 @@ public class AdminController {
                 }
                 uR.saveAll(usuariosModificados);
 
+                String tituloSaldo = cantidad > 0 ? "💰 Prima recibida" : "💸 Retirada de saldo";
+                pushService.enviarATodos(
+                        tituloSaldo,
+                        "El administrador ha " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + " a todos los mánagers."
+                );
+
                 resultado = "✅ Se han " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + " a todos los mánagers.";
 
             } else {
                 Usuario u = uR.findById(idUsuario).orElseThrow();
                 u.setPresupuesto(u.getPresupuesto() + cantidad);
                 uR.save(u);
+
+                String tituloSaldo = cantidad > 0 ? "💰 Ingreso recibido" : "💸 Retirada de saldo";
+                pushService.enviarAUsuario(
+                        u.getId(),
+                        tituloSaldo,
+                        "El administrador te ha " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + "."
+                );
+
                 resultado = "✅ Se han " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + " a " + u.getNombre() + ".";
             }
         }
@@ -385,6 +422,14 @@ public class AdminController {
         } else {
             accion = "restado";
         }
+
+        String tituloPuntos = puntos >= 0 ? "⭐ Puntos extra" : "⚠️ Puntos restados";
+        pushService.enviarAUsuario(
+                u.getId(),
+                tituloPuntos,
+                "El administrador te ha " + accion + " " + Math.abs(puntos) + " puntos en la clasificación general."
+        );
+
         resultado = "✅ Se han " + accion + " " + Math.abs(puntos) + " puntos a " + u.getNombre() + " en la clasificación general.";
 
         return resultado;
@@ -458,6 +503,12 @@ public class AdminController {
         joR.save(j1);
 
         nR.save(new Noticia("LIGA RESETEADA. ¡Arranca la " + nuevaTemporada.getNombre() + "!"));
+
+        pushService.enviarATodos(
+                "🔄 ¡Nueva temporada!",
+                "La liga ha sido reseteada. Arranca la " + nuevaTemporada.getNombre() + "."
+        );
+
         resultado = "✅ Liga reseteada. Nueva temporada: " + nuevaTemporada.getNombre();
 
         return resultado;
@@ -532,7 +583,7 @@ public class AdminController {
                 .filter(a -> a.getJugador().getId().equals(idJugador) && a.getJornada().getId().equals(jornada.getId()))
                 .collect(Collectors.toList());
 
-        if (actas.isEmpty())  {
+        if (actas.isEmpty()) {
             resultado = "❌ Este jugador no tiene puntos registrados en la jornada " + numJornada + ".";
         } else {
             int clonesBorrados = 0;
@@ -561,13 +612,13 @@ public class AdminController {
         Jornada jornada = joR.findAll().stream().filter(j -> j.getNumero() == numJornada).findFirst().orElseThrow();
 
         List<Actuacion> actas = aR.findAll().stream().filter(a -> a.getJugador().getId().
-                        equals(idJugador) && a.getJornada().getId().equals(jornada.getId())).collect(Collectors.toList());
+                equals(idJugador) && a.getJornada().getId().equals(jornada.getId())).collect(Collectors.toList());
 
         Actuacion acta;
         if (!actas.isEmpty()) {
-            acta = actas.get(0); //Si ya existe, la actualizamos
+            acta = actas.get(0); // Si ya existe, la actualizamos
         } else {
-            acta = new Actuacion(jugador, jornada); //Si no existe, la creamos
+            acta = new Actuacion(jugador, jornada); // Si no existe, la creamos
         }
 
         acta.setPuntosTotales(puntos);
@@ -584,11 +635,10 @@ public class AdminController {
         }
         jR.save(jugador);
 
-        resultado = "✅ El jugador " + jugador.getNombre() + "("+ jugador.getPosicion() + ") ha hecho " + puntos
+        resultado = "✅ El jugador " + jugador.getNombre() + "(" + jugador.getPosicion() + ") ha hecho " + puntos
                 + " puntos en la jornada " + numJornada + ".";
         return resultado;
     }
-
 
     @PostMapping("/cambiar-estado/{idJugador}/{nuevoEstado}")
     public String cambiarEstadoJugador(@PathVariable Long idJugador, @PathVariable String nuevoEstado) {
@@ -614,7 +664,7 @@ public class AdminController {
             Jugador j = jR.findById(idJugador).orElseThrow();
             j.setUrlImagen(nuevaUrl.trim());
             jR.save(j);
-            resultado = " ✅ La foto de " + j.getNombre() + " (" + j.getPosicion() + ") " + " ha sido actualizada.";
+            resultado = "✅ La foto de " + j.getNombre() + " (" + j.getPosicion() + ") " + " ha sido actualizada.";
         }
         return resultado;
     }
@@ -627,11 +677,16 @@ public class AdminController {
         puR.deleteAll();
         nR.save(new Noticia("🛒 MERCADO: El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."));
 
+        pushService.enviarATodos(
+                "🛒 Mercado renovado",
+                "El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."
+        );
+
         resultado = "✅ Nuevo mercado generado. Se han eliminado las pujas activas sin modificar los saldos.";
         return resultado;
     }
 
-    //DELETE-MAPPING
+    // DELETE-MAPPING
     @DeleteMapping("/rechazar/{idUsuario}")
     public String rechazarUsuario(@PathVariable Long idUsuario) {
         String resultado;

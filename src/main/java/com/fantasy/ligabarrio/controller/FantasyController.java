@@ -746,6 +746,35 @@ public class FantasyController {
         return resultado;
     }
 
+    @PostMapping("/usuarios/{idUsuario}/avatar")
+    public String actualizarMiAvatar(@PathVariable Long idUsuario, @RequestBody Map<String, String> datos) {
+        String resultado;
+        String nuevaUrl = datos.get("urlImagen");
+
+        if (nuevaUrl == null || nuevaUrl.trim().isEmpty()) {
+            resultado = "❌ Error: No se ha recibido la URL de la imagen.";
+        } else {
+            String urlLimpia = nuevaUrl.trim();
+
+            if (!urlLimpia.startsWith("https://res.cloudinary.com/w1zhmtmj/")) {
+                resultado = "❌ Error: La imagen debe proceder de Cloudinary.";
+            } else {
+                Optional<Usuario> usuarioOpt = usuarioRepository.findById(idUsuario);
+
+                if (usuarioOpt.isEmpty()) {
+                    resultado = "❌ Error: Usuario no encontrado.";
+                } else {
+                    Usuario u = usuarioOpt.get();
+                    u.setUrlImagen(urlLimpia);
+                    usuarioRepository.save(u);
+                    resultado = "✅ Foto de perfil actualizada correctamente.";
+                }
+            }
+        }
+
+        return resultado;
+    }
+
     //MÉTODO AUXILIAR
     private List<Map<String, Object>> mapJugadoresCampo(List<Actuacion> acts, int maxPuntos) {
         List<Map<String, Object>> resultado = new ArrayList<>();

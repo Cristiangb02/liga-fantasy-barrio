@@ -85,7 +85,7 @@ public class InicializadorDatos implements CommandLineRunner {
         lista.add(new Jugador("Lucas", "DEFENSA", 55, 6.50, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791140/lucas.png"));
         lista.add(new Jugador("Luis", "DEFENSA", 57, 6.19, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791140/luis.png"));
         lista.add(new Jugador("Mario", "DEFENSA", 59, 7.01, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791141/mario.png"));
-        lista.add(new Jugador("Pablo", "DEFENSA", 26, 6.63, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791819/user.png"));
+        lista.add(new Jugador("Pablo", "DEFENSA", 26, 6.63, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1798454217/pablo.png"));
         lista.add(new Jugador("Pablo M.", "DEFENSA", 21, 8, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791142/pabloM.png"));
         lista.add(new Jugador("Paco", "DEFENSA", 62, 7.11, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791143/paco.png"));
         lista.add(new Jugador("Primo", "DEFENSA", 46, 6.87, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791143/primo.png"));
@@ -114,7 +114,7 @@ public class InicializadorDatos implements CommandLineRunner {
         lista.add(new Jugador("Luis", "MEDIO", 57, 7.21, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791140/luis.png"));
         lista.add(new Jugador("Mario", "MEDIO", 59, 6.01, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791141/mario.png"));
         lista.add(new Jugador("Oswaldo", "MEDIO", 45, 8.19, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791142/oswi.jpg"));
-        lista.add(new Jugador("Pablo", "MEDIO", 26, 8.16, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791819/user.png"));
+        lista.add(new Jugador("Pablo", "MEDIO", 26, 8.16, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1798454217/pablo.png"));
         lista.add(new Jugador("Pablo M.", "MEDIO", 21, 8, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791142/pabloM.png"));
         lista.add(new Jugador("Pepe", "MEDIO", 67, 6.97, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791143/pepe.jpg"));
         lista.add(new Jugador("Primo", "MEDIO", 46, 6.57, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791143/primo.png"));
