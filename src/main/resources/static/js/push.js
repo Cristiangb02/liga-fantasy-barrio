@@ -24,7 +24,7 @@ function actualizarBotonesPush(suscrito) {
     const btnProbar = document.getElementById("btn-probar-push");
 
     if (btnToggle) {
-        btnToggle.textContent = suscrito ? "🔕 Desactivar avisos" : "🔔 Activar avisos";
+        btnToggle.textContent = suscrito ? "🔕 Desactivar notificaciones" : "🔔 Activar notificaciones";
     }
     if (btnProbar) {
         btnProbar.style.display = suscrito ? "inline-block" : "none";
