@@ -681,7 +681,7 @@ function crearCarta(j, tipo, alineado = false, esCapitan = false) {
         }
     } else if (tipo === 'robar') {
         let btnRobar = `<button class="btn-card btn-robar" onclick="robar(${j.id}, ${j.clausula})">Fichar: ${clausula}</button>`;
-        let btnOferta = `<button class="btn-card btn-ofertar" onclick="hacerOferta(${j.id}, '${j.nombre}')">🤝 Negociar</button>`;
+        let btnOferta = `<button class="btn-card btn-ofertar" onclick="hacerOferta(${j.id}, '${j.nombre}')">Hacer oferta</button>`;
 
         if (j.blindado) {
             btnRobar = '';

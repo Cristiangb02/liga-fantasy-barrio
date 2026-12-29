@@ -106,7 +106,6 @@ public class InicializadorDatos implements CommandLineRunner {
         lista.add(new Jugador("David amigo Felipe", "MEDIO", 32, 7.6, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791819/user.png"));
         lista.add(new Jugador("Felipe", "MEDIO", 31, 7.69, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791135/felipe.png"));
         lista.add(new Jugador("Javier", "MEDIO", 58, 5.76, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791135/javier.png"));
-        lista.add(new Jugador("Javier V", "MEDIO", 35, 8.2, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791135/javierv.png"));
         lista.add(new Jugador("Javier M.", "MEDIO", 54, 5.58, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791135/javierm.png"));
         lista.add(new Jugador("Jesús Jr", "MEDIO", 25, 7.53, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791136/jesusjr.png"));
         lista.add(new Jugador("Juan", "MEDIO", 45, 5.74, "https://res.cloudinary.com/w1zhmtmj/image/upload/v1790791139/juan.jpg"));

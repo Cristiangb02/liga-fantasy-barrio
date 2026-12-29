@@ -40,10 +40,6 @@ public class FantasyService {
         return mantenimientoActivo;
     }
 
-    public void setMantenimientoActivo(boolean mantenimientoActivo) {
-        this.mantenimientoActivo = mantenimientoActivo;
-    }
-
     public FantasyService(JornadaRepository jornadaRepository,
                           OfertaRepository ofertaRepository,
                           MercadoDiarioRepository mercadoDiarioRepository) {

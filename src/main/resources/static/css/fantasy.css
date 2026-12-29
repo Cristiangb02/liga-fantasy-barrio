@@ -1100,7 +1100,7 @@ nav button.admin-tab.active {
 .capitan-armband-rival {
     position: absolute;
     top: 6px;
-    right: 6px;
+    left: 6px;
     width: 26px;
     height: 26px;
     border-radius: 50%;

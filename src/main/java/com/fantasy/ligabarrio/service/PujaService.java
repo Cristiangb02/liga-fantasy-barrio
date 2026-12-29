@@ -115,7 +115,7 @@ public class PujaService {
                     fantasyService.cancelarOfertasPendientes(jugador);
 
                     String dineroFmt = fantasyService.formatearDinero(ganadora.getCantidad());
-                    String msjNoticia = "MERCADO: " + ganador.getNombre() + " ha ganado la puja por "
+                    String msjNoticia = " MERCADO: " + ganador.getNombre() + " ha ganado la puja por "
                             + jugador.getNombre() + " (" + dineroFmt + ")";
                     noticiaRepository.save(new Noticia(msjNoticia));
 
@@ -128,14 +128,14 @@ public class PujaService {
                         avisoSaldo = " ⚠️ Quedas en negativo (" + fantasyService.formatearDinero(ganador.getPresupuesto()) + ").";
                     }
 
-                    String cuerpoGanador = "Has ganado la puja por " + nombreJugador + " (" + dineroFmt + ")." + avisoSaldo;
-                    notificaciones.add(() -> pushService.enviarAUsuario(ganadorId, "¡Fichaje conseguido!", cuerpoGanador));
+                    String cuerpoGanador = "Has comprado a " + nombreJugador + " por " + dineroFmt + "." + avisoSaldo;
+                    notificaciones.add(() -> pushService.enviarAUsuario(ganadorId, "¡Puja ganada!", cuerpoGanador));
 
                     for (int i = 1; i < lista.size(); i++) {
                         Usuario perdedor = lista.get(i).getUsuario();
                         if (!perdedor.getId().equals(ganadorId)) {
                             Long perdedorId = perdedor.getId();
-                            String cuerpoPerdedor = nombreGanador + " se ha llevado a " + nombreJugador + " (" + dineroFmt + ").";
+                            String cuerpoPerdedor = nombreGanador + " ha ganado la puja por " + nombreJugador + " (" + dineroFmt + ").";
                             notificaciones.add(() -> pushService.enviarAUsuario(perdedorId, "Puja perdida", cuerpoPerdedor));
                         }
                     }

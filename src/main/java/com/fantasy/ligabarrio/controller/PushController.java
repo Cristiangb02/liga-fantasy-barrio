@@ -70,7 +70,7 @@ public class PushController {
             pushService.enviarAUsuario(
                     usuarioId,
                     "⚽ Liga Fantasy Veteranos",
-                    "¡Las notificaciones push funcionan de lujo!"
+                    "¡Bienvenid@ a La Liga Fantasy Veteranos!"
             );
             resultado = "✅ Notificación de prueba enviada.";
         }
