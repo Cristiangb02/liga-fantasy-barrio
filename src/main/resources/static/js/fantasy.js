@@ -1603,7 +1603,7 @@ function cambiarEstadoJugador() {
             cargarTodo();
         }, 500);
     });
-}
+}}
 
 function modificarSaldoManager(tipo) {
     const idUsuario = document.getElementById('admin-usuario-saldo').value;
