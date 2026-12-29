@@ -638,21 +638,17 @@ function crearCarta(j, tipo, alineado = false, esCapitan = false) {
     //Insignia de número de pujas en el mercado
     if (tipo === 'fichar' && j.numPujas && j.numPujas > 0) {
         let claseCalor = 'pujas-1';
-        let iconoPuja = '🔨';
         let textoPuja = 'puja';
 
         if (j.numPujas === 2) {
             claseCalor = 'pujas-2';
-            iconoPuja = '🔥';
             textoPuja = 'pujas';
         } else if (j.numPujas >= 3) {
             claseCalor = 'pujas-caliente';
-            iconoPuja = '🔥';
             textoPuja = 'pujas';
         }
 
         badgePujas = `<div class="pujas-badge ${claseCalor}">
-                        <span>${iconoPuja}</span>
                         <span class="pujas-count">${j.numPujas}</span>
                         <span>${textoPuja}</span>
                       </div>`;
@@ -1598,15 +1594,6 @@ function cambiarEstadoJugador() {
         }, 500);
     });
 }
-
-function actualizarFotoJugador() {
-    const idJug = document.getElementById('admin-jugador-foto').value;
-    const nuevaUrl = document.getElementById('admin-nueva-foto-url').value;
-
-    if (!idJug || !nuevaUrl.trim()) {
-        mostrarModal("Error", "Debes seleccionar un jugador y escribir la ruta de la nueva imagen.", "confirm", ()=>{});
-        return;
-    }
 
     mostrarModal("Actualizar Foto", "¿Seguro que quieres aplicar esta nueva imagen?", "confirm", () => {
         post(`/admin/actualizar-imagen/${idJug}`, { urlImagen: nuevaUrl });
