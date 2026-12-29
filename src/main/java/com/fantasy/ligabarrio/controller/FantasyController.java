@@ -104,6 +104,7 @@ public class FantasyController {
         return resultado;
     }
 
+
     @GetMapping("/mercado-diario")
     public List<Map<String, Object>> getMercadoDiario(@RequestParam(required = false) Long usuarioId) {
         pujaService.resolverPujasAtrasadas();
