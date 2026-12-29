@@ -1537,47 +1537,26 @@ function modificarPuntosManager() {
 function pintarSelectsAdminJugadores() {
     fetch('/jugadores').then(r => r.json()).then(jugadores => {
         const selectEstado = document.getElementById('admin-jugador-estado');
-        const selectFoto = document.getElementById('admin-jugador-foto');
-
         const posiciones = ['PORTERO', 'DEFENSA', 'MEDIO', 'DELANTERO'];
         let htmlEstado = '';
-        let htmlFoto = '';
 
         posiciones.forEach(pos => {
             let filtrados = jugadores.filter(j => j.posicion === pos).sort((a, b) => a.nombre.localeCompare(b.nombre));
 
             if (filtrados.length > 0) {
                 htmlEstado += `<optgroup label="${pos}">`;
-                htmlFoto += `<optgroup label="${pos}">`;
-
                 filtrados.forEach(j => {
-                    let estadoActual = 'DISPONIBLE';
-                    if (j.estado) {
-                        estadoActual = j.estado;
-                    }
-
-                    let icon;
-                    if (estadoActual === 'DISPONIBLE') {
-                        icon = '✅';
-                    } else if (estadoActual === 'DUDOSO') {
-                        icon = '⚠️';
-                    } else if (estadoActual === 'LESIONADO') {
-                        icon = '🚑';
-                    } else {
-                        icon = '❌';
-                    }
-
+                    let estadoActual = j.estado || 'DISPONIBLE';
+                    let icon = estadoActual === 'DISPONIBLE' ? '✅'
+                             : estadoActual === 'DUDOSO' ? '⚠️'
+                             : estadoActual === 'LESIONADO' ? '🚑' : '❌';
                     htmlEstado += `<option value="${j.id}">${j.nombre} (${icon} ${estadoActual})</option>`;
-                    htmlFoto += `<option value="${j.id}">${j.nombre}</option>`;
                 });
-
                 htmlEstado += `</optgroup>`;
-                htmlFoto += `</optgroup>`;
             }
         });
 
         if (selectEstado) selectEstado.innerHTML = htmlEstado;
-        if (selectFoto) selectFoto.innerHTML = htmlFoto;
     });
 }
 
@@ -1595,15 +1574,7 @@ function cambiarEstadoJugador() {
     });
 }
 
-    mostrarModal("Actualizar Foto", "¿Seguro que quieres aplicar esta nueva imagen?", "confirm", () => {
-        post(`/admin/actualizar-imagen/${idJug}`, { urlImagen: nuevaUrl });
-        document.getElementById('admin-nueva-foto-url').value = '';
 
-        setTimeout(() => {
-            cargarTodo();
-        }, 500);
-    });
-}}
 
 function modificarSaldoManager(tipo) {
     const idUsuario = document.getElementById('admin-usuario-saldo').value;
