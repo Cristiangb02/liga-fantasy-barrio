@@ -54,11 +54,12 @@ function mostrarModal(titulo, mensaje, tipo, callback) {
         } else if (tipo === 'blindar') {
             input.placeholder = "Cantidad a invertir (sin puntos)";
             input.type = "number";
-            input.onkeyup = function() {
-                let val = parseInt(this.value);
+            input.oninput = function() {
+                let val = parseInt(this.value, 10);
                 if (!isNaN(val) && val > 0) {
+                    const subida = Math.round(val * 1.5);
                     infoExtra.classList.remove('oculto');
-                    infoExtra.innerHTML = `<strong>Coste:</strong> ${formatoDinero.format(val)}<br><strong>Subida Cláusula:</strong> ${formatoDinero.format(val*2)}`;
+                    infoExtra.innerHTML = `<strong>Coste:</strong> ${formatoDinero.format(val)}<br><strong>Subida Cláusula:</strong> ${formatoDinero.format(subida)}`;
                 } else {
                     infoExtra.classList.add('oculto');
                 }

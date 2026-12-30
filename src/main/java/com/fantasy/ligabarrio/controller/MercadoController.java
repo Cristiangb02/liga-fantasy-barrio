@@ -248,7 +248,7 @@ public class MercadoController {
                 jugador.setFechaFichaje(ahora.toLocalDate());
                 jugador.setFechaFinBlindaje(ahora.plusDays(7));
 
-                // Quitamos el jugador de la alineación de la víctima
+                //Quitamos el jugador de la alineación de la víctima
                 Jornada jornadaActual = fantasyService.getJornadaActiva();
                 List<Equipo> equiposDeLaVictima = equipoRepository.findByUsuario(victima);
                 boolean eraCapitan = false;
@@ -361,7 +361,9 @@ public class MercadoController {
 
         } else {
             propietario.setPresupuesto(propietario.getPresupuesto() - cantidad);
-            jugador.setClausula(jugador.getClausula() + (cantidad * 2));
+            int subida = (int) Math.round(cantidad * 1.5);
+            long nuevaClausula = (long) jugador.getClausula() + subida;
+            jugador.setClausula((int) Math.min(nuevaClausula, Integer.MAX_VALUE));
             usuarioRepository.save(propietario);
             jugadorRepository.save(jugador);
             resultado = "✅ Cláusula subida a " + fantasyService.formatearDinero(jugador.getClausula());

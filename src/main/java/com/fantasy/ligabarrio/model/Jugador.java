@@ -44,33 +44,35 @@ public class Jugador {
         this.clausula = this.valor;
     }
 
-    public int calcularPrecioFinal(int edad, double media) {
-        //Precio base: 10.000 * (2.88 ^ media)
-        double precioBase = 10_000 * Math.pow(2.88, media);
-        double factorEdad = 1.0;
+    public static int calcularPrecioFinal(int edad, double media) {
+        double precioBase = 45_000 * Math.pow(2.25, media);
+        double factorEdad;
 
         if (edad < 27) {
-            //Menos de 27 años: +16% por año
-            factorEdad += (27 - edad) * 0.16;
-        } else if (edad <= 40) {
-            //Entre 27 y 40 años: -1.2% suave por cada año.
-            factorEdad -= (edad - 27) * 0.012;
+            //Menos de 27 años: +3% por año
+            factorEdad = 1.0 + (27 - edad) * 0.03;
         } else {
-            //Más de 40 años:
-            double bajadaSuave = (40 - 27) * 0.02;
-            double bajadaFuerte = (edad - 40) * 0.04;
-            factorEdad -= (bajadaSuave + bajadaFuerte);
+            //27 años o más: -1% por año
+            factorEdad = 1.0 - (edad - 27) * 0.01;
         }
 
-        if (factorEdad < 0.25) {
-            factorEdad = 0.24;
+        if (factorEdad < 0.55) {
+            factorEdad = 0.55;
+        } else if (factorEdad > 1.25) {
+            factorEdad = 1.25;
         }
 
         double precioFinal = precioBase * factorEdad;
-        if (precioFinal < 250_000) {
-            precioFinal = 250_000;
+        if (precioFinal < 500_000) {
+            return 500_000;
         }
-        return (int) precioFinal;
+
+        long precioExacto = Math.round(precioFinal);
+        if (precioExacto > 100_000_000) {
+            return 100_000_000; // Tope duro por debajo de 100 M €
+        }
+
+        return (int) precioExacto;
     }
 
     public Long getId() { return id; }
