@@ -1610,34 +1610,6 @@ function modificarSaldoManager(tipo) {
     });
 }
 
-function actualizarAvatarManager() {
-    const idUsuario = document.getElementById('admin-usuario-avatar').value;
-    const nuevaUrl = document.getElementById('admin-nuevo-avatar-url').value;
-
-    if (!idUsuario || !nuevaUrl.trim()) {
-        mostrarModal("Error", "Debes seleccionar un mánager y escribir la ruta de la nueva imagen.", "confirm", ()=>{});
-        return;
-    }
-
-    mostrarModal("Actualizar Avatar", "¿Seguro que quieres aplicar esta foto de perfil al mánager?", "confirm", () => {
-        post(`/admin/actualizar-avatar/${idUsuario}`, { urlImagen: nuevaUrl });
-        document.getElementById('admin-nuevo-avatar-url').value = '';
-        setTimeout(() => {
-
-            if (idUsuario === sessionStorage.getItem("usuarioId")) {
-                sessionStorage.setItem("urlImagen", nuevaUrl);
-                const avatarDiv = document.getElementById('dashboard-avatar');
-
-                if (avatarDiv) {
-                    avatarDiv.src = nuevaUrl;
-                }
-            }
-
-            cargarTodo();
-        }, 500);
-    });
-}
-
 const CLOUDINARY_CLOUD_NAME = 'w1zhmtmj';
 const CLOUDINARY_UPLOAD_PRESET = 'avatars_fantasy';
 let subiendoAvatar = false;

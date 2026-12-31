@@ -69,7 +69,6 @@ public class AdminController {
                 resultado.add(u);
             }
         }
-
         return resultado;
     }
 
@@ -87,8 +86,11 @@ public class AdminController {
         resultado.sort((j1, j2) -> {
             int p1 = fS.getPesoPosicion(j1.getPosicion());
             int p2 = fS.getPesoPosicion(j2.getPosicion());
-            if (p1 != p2) return Integer.compare(p1, p2);
-            else return j1.getNombre().compareToIgnoreCase(j2.getNombre());
+            if (p1 != p2) {
+                return Integer.compare(p1, p2);
+            } else {
+                return j1.getNombre().compareToIgnoreCase(j2.getNombre());
+            }
         });
         return resultado;
     }
@@ -97,11 +99,10 @@ public class AdminController {
     public List<Jugador> getJugadoresPendientes() {
         List<Jugador> resultado = new ArrayList<>();
         Jornada actual = fS.getJornadaActiva();
-
         List<Jugador> todosJugadores = jR.findAll();
         List<Actuacion> actuacionesJornada = aR.findByJornada(actual);
-
         List<Long> idsPuntuados = new ArrayList<>();
+
         for (Actuacion a : actuacionesJornada) {
             idsPuntuados.add(a.getJugador().getId());
         }
@@ -181,7 +182,8 @@ public class AdminController {
                         Jugador j = clon.getJugador();
 
                         int puntosSobrantes = clon.getPuntosTotales();
-                        int valorSobrante = puntosSobrantes * 100_000;
+                        int valorSobrante = puntosSobrantes * 250_000;
+
                         j.setPuntosAcumulados(j.getPuntosAcumulados() - puntosSobrantes);
                         j.setValor(j.getValor() - valorSobrante);
                         j.setClausula(j.getClausula() - valorSobrante);
@@ -201,7 +203,6 @@ public class AdminController {
     @PostMapping("/registrar")
     public String registrarActa(@RequestBody Map<String, Object> datos) {
         String resultado;
-
         Long idJugador = Long.valueOf(datos.get("idJugador").toString());
         boolean jugado = (Boolean) datos.get("jugado");
         boolean victoria = (Boolean) datos.get("victoria");
@@ -232,7 +233,7 @@ public class AdminController {
             acta.setPuntosTotales(puntos);
             aR.save(acta);
 
-            int valorSumar = puntos * 100_000;
+            int valorSumar = puntos * 150_000; //Podría haber puesto lo mismo que implica cada punto, pero he elegido 150.000 en vez de 250.000
             jugador.setPuntosAcumulados(jugador.getPuntosAcumulados() + puntos);
             jugador.setValor(jugador.getValor() + valorSumar);
 
@@ -243,7 +244,6 @@ public class AdminController {
             jR.save(jugador);
             resultado = "✅ Puntos registrados: " + jugador.getNombre() + " (" + puntos + " pts)";
         }
-
         return resultado;
     }
 
@@ -268,7 +268,6 @@ public class AdminController {
         } else {
             pushService.enviarATodos("🔓 ¡Fin de la jornada!", "El bloqueo ha terminado. Ya puedes fichar y alinear.");
         }
-
         return resultado;
     }
 
@@ -316,8 +315,7 @@ public class AdminController {
 
         nR.save(new Noticia("🏁 JORNADA " + actual.getNumero() + " FINALIZADA con éxito."));
 
-        pushService.enviarATodos(
-                "🏁 La jornada " + actual.getNumero() + " ha terminado",
+        pushService.enviarATodos("🏁 La jornada " + actual.getNumero() + " ha terminado",
                 "¡Ya están los resultados! Entra para recoger tu dinero y ver los puntos y la clasificación."
         );
 
@@ -392,10 +390,8 @@ public class AdminController {
                 uR.saveAll(usuariosModificados);
 
                 String tituloSaldo = cantidad > 0 ? "💰 Prima recibida" : "💸 Retirada de saldo";
-                pushService.enviarATodos(
-                        tituloSaldo,
-                        "El administrador ha " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + " a todos los mánagers."
-                );
+                pushService.enviarATodos(tituloSaldo, "El administrador ha " + accion + " " +
+                        fS.formatearDinero(Math.abs(cantidad)) + " a todos los mánagers.");
 
                 resultado = "✅ Se han " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + " a todos los mánagers.";
 
@@ -405,11 +401,8 @@ public class AdminController {
                 uR.save(u);
 
                 String tituloSaldo = cantidad > 0 ? "💰 Ingreso recibido" : "💸 Retirada de saldo";
-                pushService.enviarAUsuario(
-                        u.getId(),
-                        tituloSaldo,
-                        "El administrador te ha " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + "."
-                );
+                pushService.enviarAUsuario(u.getId(), tituloSaldo, "El administrador te ha " + accion +
+                        " " + fS.formatearDinero(Math.abs(cantidad)) + ".");
 
                 resultado = "✅ Se han " + accion + " " + fS.formatearDinero(Math.abs(cantidad)) + " a " + u.getNombre() + ".";
             }
@@ -432,30 +425,10 @@ public class AdminController {
         }
 
         String tituloPuntos = puntos >= 0 ? "⭐ Puntos extra" : "⚠️ Puntos restados";
-        pushService.enviarAUsuario(
-                u.getId(),
-                tituloPuntos,
-                "El administrador te ha " + accion + " " + Math.abs(puntos) + " puntos en la clasificación general."
-        );
+        pushService.enviarAUsuario(u.getId(), tituloPuntos, "El administrador te ha " + accion +
+                " " + Math.abs(puntos) + " puntos en la clasificación general.");
 
         resultado = "✅ Se han " + accion + " " + Math.abs(puntos) + " puntos a " + u.getNombre() + " en la clasificación general.";
-
-        return resultado;
-    }
-
-    @PostMapping("/actualizar-avatar/{idUsuario}")
-    public String actualizarAvatarUsuario(@PathVariable Long idUsuario, @RequestBody Map<String, String> datos) {
-        String resultado;
-        String nuevaUrl = datos.get("urlImagen");
-        if (nuevaUrl == null || nuevaUrl.trim().isEmpty()) {
-            resultado = "❌ Error. La ruta de la imagen no puede estar vacía.";
-        } else {
-            Usuario u = uR.findById(idUsuario).orElseThrow();
-            u.setUrlImagen(nuevaUrl.trim());
-            uR.save(u);
-            resultado = "✅ La foto de perfil de " + u.getNombre() + " ha sido actualizada.";
-        }
-
         return resultado;
     }
 
@@ -512,13 +485,10 @@ public class AdminController {
 
         nR.save(new Noticia("LIGA RESETEADA. ¡Arranca la " + nuevaTemporada.getNombre() + "!"));
 
-        pushService.enviarATodos(
-                "🔄 ¡Nueva temporada!",
-                "La liga ha sido reseteada. Arranca la " + nuevaTemporada.getNombre() + "."
-        );
+        pushService.enviarATodos("🔄 ¡Nueva temporada!", "La liga ha sido reseteada. Arranca la " +
+                nuevaTemporada.getNombre() + ".");
 
         resultado = "✅ Liga reseteada. Nueva temporada: " + nuevaTemporada.getNombre();
-
         return resultado;
     }
 
@@ -534,7 +504,7 @@ public class AdminController {
         } else {
             Actuacion acta = actaOpt.get();
             int puntosRestar = acta.getPuntosTotales();
-            int valorRestar = puntosRestar * 100_000;
+            int valorRestar = puntosRestar * 150_000;
 
             jugador.setPuntosAcumulados(jugador.getPuntosAcumulados() - puntosRestar);
             jugador.setValor(jugador.getValor() - valorRestar);
@@ -604,7 +574,7 @@ public class AdminController {
             int clonesBorrados = 0;
             for (Actuacion acta : actas) {
                 int puntosRestar = acta.getPuntosTotales();
-                int valorRestar = puntosRestar * 100_000;
+                int valorRestar = puntosRestar * 150_000;
 
                 jug.setPuntosAcumulados(jug.getPuntosAcumulados() - puntosRestar);
                 jug.setValor(jug.getValor() - valorRestar);
@@ -616,7 +586,6 @@ public class AdminController {
             jR.save(jug);
             resultado = "✅ Se eliminaron " + clonesBorrados + " registros de " + jug.getNombre() + "(" + jug.getPosicion() + ") en la jornada " + numJornada + ".";
         }
-
         return resultado;
     }
 
@@ -641,7 +610,7 @@ public class AdminController {
         acta.setColorEquipo(color);
         aR.save(acta);
 
-        int valorSumar = puntos * 100_000;
+        int valorSumar = puntos * 150_000;
         jugador.setPuntosAcumulados(jugador.getPuntosAcumulados() + puntos);
         jugador.setValor(jugador.getValor() + valorSumar);
 
@@ -665,7 +634,6 @@ public class AdminController {
         jR.save(j);
 
         resultado = "✅ Estado de " + j.getNombre() + " cambiado a " + estadoLimpio;
-
         return resultado;
     }
 
@@ -691,11 +659,6 @@ public class AdminController {
         fS.incrementarDesplazamiento();
         puR.deleteAll();
         nR.save(new Noticia(" 🛒 MERCADO: El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."));
-
-        pushService.enviarATodos(
-                " 🛒 Mercado renovado",
-                " El administrador ha regenerado el mercado. Las pujas anteriores se han cancelado."
-        );
 
         resultado = "✅ Nuevo mercado generado. Se han eliminado las pujas activas sin modificar los saldos.";
         return resultado;
@@ -731,7 +694,6 @@ public class AdminController {
             puR.deleteAll(puR.findByUsuario(u));
 
             uR.delete(u);
-
             resultado = "✅ Usuario eliminado correctamente.";
         }
         return resultado;
