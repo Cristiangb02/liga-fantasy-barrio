@@ -115,7 +115,7 @@ public class PujaService {
                     fantasyService.cancelarOfertasPendientes(jugador);
 
                     String dineroFmt = fantasyService.formatearDinero(ganadora.getCantidad());
-                    String msjNoticia = " MERCADO: " + ganador.getNombre() + " ha ganado la puja por "
+                    String msjNoticia = " 🛒 MERCADO: " + ganador.getNombre() + " ha ganado la puja por "
                             + jugador.getNombre() + " (" + dineroFmt + ")";
                     noticiaRepository.save(new Noticia(msjNoticia));
 
