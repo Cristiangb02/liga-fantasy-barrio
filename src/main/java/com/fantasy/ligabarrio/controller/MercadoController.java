@@ -185,7 +185,7 @@ public class MercadoController {
                 ofertaRepository.save(oferta);
                 fantasyService.cancelarOfertasPendientes(jugador);
 
-                String mensajeNoticia = "ACUERDO: " + comprador.getNombre() + " ha comprado a " +
+                String mensajeNoticia = " ACUERDO: " + comprador.getNombre() + " ha comprado a " +
                         jugador.getNombre() + " al mánager " + vendedor.getNombre() +
                         " por " + fantasyService.formatearDinero(oferta.getCantidad());
                 noticiaRepository.save(new Noticia(mensajeNoticia));
@@ -267,7 +267,7 @@ public class MercadoController {
                     }
                 }
 
-                // Una vez quitado, se guardan los datos
+                //Una vez quitado, se guardan los datos
                 fantasyService.cancelarOfertasPendientes(jugador);
                 usuarioRepository.save(ladron);
                 usuarioRepository.save(victima);
